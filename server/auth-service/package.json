@@ -1,0 +1,10 @@
+{
+  "name": "@sharelite/auth-service",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "typecheck": "echo \"no sources yet\"",
+    "test": "echo \"no tests yet\""
+  }
+}
