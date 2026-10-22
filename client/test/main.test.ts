@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { requestToken, type FetchLike } from '../src/main/auth';
-import { isPermissionAllowed } from '../src/main/permissions';
+import { isPermissionAllowed, isPermissionCheckAllowed } from '../src/main/permissions';
 import { Settings, type SecretCipher } from '../src/main/settings';
 import { resolveServer } from '../src/main/url';
 
@@ -135,13 +135,23 @@ describe('requestToken', () => {
 });
 
 describe('permission policy', () => {
-  it('always denies media (microphone/camera)', () => {
+  it('always denies the microphone and the camera', () => {
+    expect(isPermissionAllowed('media', { mediaTypes: ['audio'] })).toBe(false);
+    expect(isPermissionAllowed('media', { mediaTypes: ['video'] })).toBe(false);
+    expect(isPermissionAllowed('media', { mediaTypes: ['audio', 'video'] })).toBe(false);
+    expect(isPermissionAllowed('media', {})).toBe(false);
     expect(isPermissionAllowed('media')).toBe(false);
+    expect(isPermissionCheckAllowed('media')).toBe(false);
+  });
+
+  it('allows screen capture (media request without device types)', () => {
+    expect(isPermissionAllowed('media', { mediaTypes: [] })).toBe(true);
   });
 
   it('denies everything not explicitly needed', () => {
     for (const p of ['geolocation', 'notifications', 'midi', 'midiSysex', 'pointerLock', 'openExternal', 'hid', 'serial', 'usb', 'speaker-selection']) {
       expect(isPermissionAllowed(p), p).toBe(false);
+      expect(isPermissionCheckAllowed(p), p).toBe(false);
     }
     expect(isPermissionAllowed('fullscreen')).toBe(true);
   });

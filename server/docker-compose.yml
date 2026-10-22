@@ -99,6 +99,20 @@ services:
           empty_timeout: 300
           departure_timeout: 20
           max_participants: 12
+          # Chromium on Windows encodes H.264 Baseline (42001f) and Main (4d001f)
+          # with the GPU (Media Foundation), but Constrained Baseline (42e01f,
+          # LiveKit's default) only with OpenH264 in software. The two strict
+          # profiles must be enabled explicitly; the client then selects them.
+          enabled_codecs:
+            - mime: audio/opus
+            - mime: audio/red
+            - mime: video/h264
+            - mime: video/h264
+              fmtp_line: level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42001f
+            - mime: video/h264
+              fmtp_line: level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=4d001f
+            - mime: video/vp8
+            - mime: video/rtx
         turn:
           enabled: true
           domain: ${DOMAIN}

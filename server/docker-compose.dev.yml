@@ -66,3 +66,14 @@ services:
           empty_timeout: 300
           departure_timeout: 20
           max_participants: 12
+          # Keep in sync with docker-compose.yml (see the comment there).
+          enabled_codecs:
+            - mime: audio/opus
+            - mime: audio/red
+            - mime: video/h264
+            - mime: video/h264
+              fmtp_line: level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42001f
+            - mime: video/h264
+              fmtp_line: level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=4d001f
+            - mime: video/vp8
+            - mime: video/rtx

@@ -90,3 +90,49 @@
 
 **Observação**
 - Corrigi uma corrupção de acentos no README (introduzida por uma edição via PowerShell na Fase 2).
+
+## Fase 4 — Compartilhamento de vídeo e visualização (sem áudio) ✅
+
+**Feito**
+- Seletor próprio (`desktopCapturer.getSources`) com miniaturas e ícones, abas **Janelas** e
+  **Telas**, atualizado a cada 3 s; a própria janela do ShareLite não aparece. Opções: 720p/1080p,
+  30/60 fps, "Jogo/vídeo" (`contentHint = motion`, `maintain-framerate`) ou "Texto/código"
+  (`contentHint = detail`, `maintain-resolution`). O checkbox de áudio já existe, desabilitado
+  até a Fase 5.
+- Captura: o renderer arma a fonte escolhida no main e chama `getDisplayMedia`; o
+  `setDisplayMediaRequestHandler` entrega **só vídeo** (nunca `audio`, nunca `'loopback'`) e
+  recusa qualquer pedido que não venha do seletor. A política de permissões libera `media` apenas
+  quando `mediaTypes` vem vazio (captura de tela); qualquer pedido com `audio` ou `video` de
+  dispositivo é negado.
+- Publicação: H.264 (VP8 de fallback), simulcast desligado, sem backup codec, bitrates
+  2,5/4/4,5/7 Mbps via `screenShareEncoding` (o livekit-client ignora `videoEncoding` em screen
+  share e o padrão dele é 1080p **15 fps**). Toda publicação passa por `publishGuarded`, que só
+  aceita `screen_share` e `screen_share_audio`.
+- **Encoder por hardware**: descobri que o Chromium no Windows só usa a GPU (Media Foundation) para
+  H.264 Baseline `42001f` e Main `4d001f`; o Constrained Baseline `42e01f`, padrão do LiveKit, vai
+  para o OpenH264 (software). O servidor agora habilita esses perfis (`enabled_codecs`) e o cliente
+  restringe a oferta a eles antes da negociação (`setCodecPreferences` no `LocalSenderCreated`).
+- Visualização: assina só ao abrir ("Assistir"), grade com vários compartilhamentos ao mesmo
+  tempo, tela cheia (botão ou duplo clique), volume por stream (já preparado para o áudio),
+  fecha sozinho quando a pessoa para de compartilhar.
+- Overlay de estatísticas (botão "Estatísticas"): RTT, fps, bitrate, resolução, codec,
+  hardware/software, implementação do encoder/decoder, buffer de jitter, motivo de limitação.
+
+**Testado (automatizado)**
+- 28 testes unitários (bitrates, constraints sem áudio, escolha de codec e de perfil H.264,
+  guarda de publicação recusando microfone/câmera/desconhecido, parser de estatísticas).
+- E2E (2–3 apps Electron reais + stack de dev):
+  - Janela 1920×1080 que muda a cada frame, compartilhada em 1080p60: recebida em **1920×1080 a
+    ~60 fps, H.264 por hardware** (`AMDh264Encoder`, ~6,2 Mbps). **Latência glass-to-glass mediana:
+    66 ms** (local; medida decodificando um "farol" com o relógio desenhado no vídeo).
+  - Tela inteira 1080p30 "Texto/código": `maxBitrate` 4,5 Mbps, `contentHint = detail`, tela
+    3440×1440 reduzida para 1920×804 (mantém o aspecto).
+  - Duas pessoas compartilhando ao mesmo tempo e uma terceira assistindo as duas.
+  - Só uma track `screen_share` de vídeo é publicada (nada de áudio/microfone/câmera).
+- Carga: 1×1080p60 + 4 espectadores → stack com ~174 MB de RAM no total; LiveKit ~84 MB e ~32% de
+  um núcleo (Docker Desktop).
+
+**Depende de teste manual seu**
+- Teste real entre redes diferentes (latência via internet, TURN).
+- CPU do LiveKit no VPS real com 1×1080p60 + 4 espectadores (`docker stats`).
+- Comportamento em GPUs NVIDIA/Intel dos amigos (o overlay mostra "(HW)" ou "(SW)" e o encoder).

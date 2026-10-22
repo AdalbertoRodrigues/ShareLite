@@ -77,11 +77,15 @@ pelo Docker furariam o ufw, e é por isso que elas não são usadas.
 
 ### Uso de memória (limites)
 
-| Serviço      | `mem_limit` | Medido em repouso |
-| ------------ | ----------- | ----------------- |
-| LiveKit      | 320 MB      | ~36 MB            |
-| auth-service | 96 MB       | ~68 MB            |
-| Caddy        | 96 MB       | ~13 MB            |
+| Serviço      | `mem_limit` | Em repouso | 1× 1080p60 + 4 espectadores |
+| ------------ | ----------- | ---------- | --------------------------- |
+| LiveKit      | 320 MB      | ~36 MB     | ~84 MB, ~32% de 1 núcleo¹   |
+| auth-service | 96 MB       | ~68 MB     | ~74 MB                      |
+| Caddy        | 96 MB       | ~13 MB     | ~16 MB                      |
+
+¹ Medido no Docker Desktop de um PC de 16 threads, com `SL_LOAD=1 npx playwright test load` no `client/`.
+Num VPS de 2 vCPU isso corresponde a ~16% do total, se os núcleos forem equivalentes; confira com
+`docker stats` no VPS real.
 
 A soma dos limites (512 MB) é um teto de segurança; o uso real fica bem abaixo disso.
 `GOMEMLIMIT` faz o Go do LiveKit/Caddy devolver memória antes de bater no limite.
@@ -97,6 +101,17 @@ A stack de dev usa HTTP simples em `http://localhost:8780` (`DEV_HTTP_PORT`), m�
 52000–52100 (o Windows costuma reservar portas perto de 50000) e credenciais fixas de dev que
 **não** são segredo. No cliente, use a URL `http://localhost:8780` e a chave
 `dev-share-key-not-secret-0123456789`.
+
+### Por que a lista de codecs (`enabled_codecs`) é explícita
+
+No Windows, o Chromium (e portanto o Electron) codifica H.264 **Baseline** (`42001f`) e **Main**
+(`4d001f`) na GPU (Media Foundation: AMD/NVIDIA/Intel). Já o **Constrained Baseline** (`42e01f`),
+padrão do LiveKit, só é codificado em software (OpenH264): mais CPU, qualidade pior e resolução
+caindo no início da transmissão. O servidor habilita os dois perfis estritos e o cliente restringe a
+oferta a eles antes da negociação. Medido nesta máquina (Radeon RX 9070 XT): com `42e01f`, OpenH264
+começando em 480×201; com `42001f`, `MediaFoundationVideoEncodeAccelerator (AMDh264Encoder)` em
+1920×1080 a 60 fps desde o primeiro segundo. Sem GPU compatível, o `42001f` cai no OpenH264 e
+continua funcionando.
 
 ### Alternativa sem Docker (binários + systemd)
 

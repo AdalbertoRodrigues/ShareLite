@@ -2,7 +2,8 @@ import { join } from 'node:path';
 import { app, BrowserWindow, ipcMain, net, safeStorage, session, shell } from 'electron';
 import { IPC, type LoginRequest, type LoginResult, type SavedLogin } from '../shared/ipc';
 import { requestToken } from './auth';
-import { isPermissionAllowed } from './permissions';
+import { CaptureBroker } from './capture';
+import { isPermissionAllowed, isPermissionCheckAllowed, type PermissionDetails } from './permissions';
 import { Settings } from './settings';
 
 // End-to-end tests run several isolated instances, each with its own profile.
@@ -14,14 +15,23 @@ if (process.env.SHARELITE_USER_DATA) {
 
 let mainWindow: BrowserWindow | null = null;
 let settings: Settings;
+const capture = new CaptureBroker(() => mainWindow);
 
 function hardenSession(): void {
   const ses = session.defaultSession;
-  ses.setPermissionRequestHandler((_wc, permission, callback) => {
-    callback(isPermissionAllowed(permission));
+  const debug = Boolean(process.env.SHARELITE_DEBUG);
+  ses.setPermissionRequestHandler((_wc, permission, callback, details) => {
+    const allowed = isPermissionAllowed(permission, details as PermissionDetails);
+    if (debug) console.log('[permission request]', permission, JSON.stringify(details), allowed);
+    callback(allowed);
   });
-  ses.setPermissionCheckHandler((_wc, permission) => isPermissionAllowed(permission));
+  ses.setPermissionCheckHandler((_wc, permission, _origin, details) => {
+    const allowed = isPermissionCheckAllowed(permission);
+    if (debug) console.log('[permission check]', permission, JSON.stringify(details), allowed);
+    return allowed;
+  });
   ses.setDevicePermissionHandler(() => false);
+  capture.install(ses);
 }
 
 function createWindow(): void {
@@ -42,6 +52,7 @@ function createWindow(): void {
       webSecurity: true,
       // Keep rendering/decoding at full speed when the window is in the background.
       backgroundThrottling: false,
+      autoplayPolicy: 'no-user-gesture-required',
     },
   });
 
@@ -92,6 +103,8 @@ function registerIpc(): void {
   });
 
   ipcMain.handle(IPC.forgetLogin, () => settings.forgetKey());
+  ipcMain.handle(IPC.listSources, () => capture.listSources());
+  ipcMain.handle(IPC.selectSource, (_event, id: string) => capture.selectSource(id));
 }
 
 void app.whenReady().then(() => {

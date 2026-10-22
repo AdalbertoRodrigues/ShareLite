@@ -240,3 +240,242 @@ input:focus {
   color: var(--muted);
   text-align: center;
 }
+
+button.danger {
+  background: var(--live);
+  border-color: var(--live);
+  color: #fff;
+  font-weight: 600;
+}
+button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.icon-btn {
+  background: transparent;
+  border: none;
+  padding: 2px 6px;
+  font-size: 16px;
+  line-height: 1;
+}
+.banner {
+  padding: 8px 16px;
+  background: #3a1d1d;
+}
+
+/* ---------- own share bar ---------- */
+.own-share {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+.own-share-name {
+  font-weight: 600;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.own-share .stats {
+  position: static;
+  margin-left: auto;
+  display: flex;
+  gap: 12px;
+  background: none;
+  padding: 0;
+}
+
+/* ---------- viewers ---------- */
+.viewers {
+  flex: 1;
+  display: grid;
+  gap: 6px;
+  padding: 6px;
+  min-height: 0;
+}
+.viewers.count-2 {
+  grid-template-columns: 1fr 1fr;
+}
+.viewers.count-3,
+.viewers.count-4 {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+}
+.viewer {
+  position: relative;
+  background: #000;
+  border-radius: 8px;
+  overflow: hidden;
+  min-height: 0;
+}
+.viewer video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.viewer:fullscreen {
+  border-radius: 0;
+}
+.viewer-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.viewer-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.75));
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.viewer:hover .viewer-bar {
+  opacity: 1;
+}
+.viewer-name {
+  font-weight: 600;
+  margin-right: auto;
+}
+.volume {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.volume input {
+  width: 110px;
+}
+.stats {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: rgba(0, 0, 0, 0.7);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-family: Consolas, monospace;
+  line-height: 1.5;
+  pointer-events: none;
+}
+.stats .impl {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* ---------- picker ---------- */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: grid;
+  place-items: center;
+  z-index: 10;
+}
+.picker {
+  width: min(960px, 92vw);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.picker-header {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.picker-header h2 {
+  margin: 0;
+}
+.tabs {
+  display: flex;
+  gap: 4px;
+}
+.tabs button[aria-selected='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.sources {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+  overflow-y: auto;
+  min-height: 160px;
+  padding: 2px;
+}
+.source {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  text-align: left;
+}
+.source.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.thumb {
+  aspect-ratio: 16 / 9;
+  background: #000;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.thumb img {
+  max-width: 100%;
+  max-height: 100%;
+}
+.source-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  overflow: hidden;
+}
+.source-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.source-name .icon {
+  width: 16px;
+  height: 16px;
+}
+.options {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.options fieldset {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 140px;
+}
+.options legend {
+  color: var(--muted);
+  padding: 0 4px;
+}
+.options p {
+  margin: 4px 0 0;
+  max-width: 220px;
+}
+.picker-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

@@ -15,6 +15,17 @@ room:
   empty_timeout: 300
   departure_timeout: 20
   max_participants: 12
+  # See the comment in docker-compose.yml (hardware H.264 profiles).
+  enabled_codecs:
+    - mime: audio/opus
+    - mime: audio/red
+    - mime: video/h264
+    - mime: video/h264
+      fmtp_line: level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42001f
+    - mime: video/h264
+      fmtp_line: level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=4d001f
+    - mime: video/vp8
+    - mime: video/rtx
 turn:
   enabled: true
   domain: ${DOMAIN}

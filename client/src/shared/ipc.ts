@@ -42,8 +42,20 @@ export type LoginResult =
       detail?: string;
     };
 
+export interface CaptureSource {
+  /** desktopCapturer id: "screen:<id>:0" or "window:<hwnd>:0". */
+  id: string;
+  name: string;
+  kind: 'screen' | 'window';
+  /** JPEG data URL (may be empty for minimized windows). */
+  thumbnail: string;
+  icon: string | null;
+}
+
 export const IPC = {
   getSavedLogin: 'login:get-saved',
   login: 'login:request-token',
   forgetLogin: 'login:forget',
+  listSources: 'capture:list-sources',
+  selectSource: 'capture:select-source',
 } as const;

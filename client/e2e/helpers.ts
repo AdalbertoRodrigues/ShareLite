@@ -2,6 +2,10 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron as electron, expect, type ElectronApplication, type Page } from '@playwright/test';
+import type { Room } from 'livekit-client';
+
+/** The renderer exposes its Room for tests (see useRoom.ts). */
+export type DebugWindow = Window & { __sharelite: { room: Room } };
 
 export const STACK_URL = process.env.STACK_URL || 'http://localhost:8780';
 export const SHARE_KEY = process.env.SHARE_KEY || 'dev-share-key-not-secret-0123456789';
@@ -29,14 +33,18 @@ export function newProfile(): string {
   return mkdtempSync(join(tmpdir(), 'sharelite-e2e-'));
 }
 
-export async function launchApp(userData = newProfile(), extraEnv: Record<string, string> = {}): Promise<AppHandle> {
+export async function launchApp(
+  userData = newProfile(),
+  extraEnv: Record<string, string> = {},
+  chromiumArgs: string[] = [],
+): Promise<AppHandle> {
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) {
     // When launched from VS Code, this would turn Electron into plain Node.
     if (v !== undefined && k !== 'ELECTRON_RUN_AS_NODE') env[k] = v;
   }
   const app = await electron.launch({
-    args: [join(__dirname, '..', 'out', 'main', 'index.js')],
+    args: [...chromiumArgs, join(__dirname, '..', 'out', 'main', 'index.js')],
     env: { ...env, SHARELITE_USER_DATA: userData, ...extraEnv },
   });
   const page = await app.firstWindow();
