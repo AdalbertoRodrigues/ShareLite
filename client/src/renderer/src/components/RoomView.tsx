@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ConnectionState } from 'livekit-client';
+import type { AudioStatus, AudioSupport } from '../../../shared/audio';
+import { startShareAudio, type ActiveAudio } from '../lib/audioShare';
 import { startScreenShare, type ActiveShare } from '../lib/screenShare';
 import type { ShareOptions } from '../lib/shareConfig';
 import { useRoom } from '../lib/useRoom';
+import { AudioStatusLine } from './AudioStatusLine';
 import type { Session } from './LoginView';
 import { ParticipantList } from './ParticipantList';
 import { SharePicker } from './SharePicker';
@@ -22,19 +25,33 @@ const CONNECTION_LABEL: Record<ConnectionState, string> = {
   [ConnectionState.Disconnected]: 'Desconectado',
 };
 
+interface ActiveSession {
+  video: ActiveShare;
+  audio: ActiveAudio | null;
+}
+
 export function RoomView({ session, onLeave }: Props) {
   const { room, connection, participants, error, ended } = useRoom(session.livekitUrl, session.token);
   const [open, setOpen] = useState<string[]>([]);
   const [picking, setPicking] = useState(false);
-  const [share, setShare] = useState<ActiveShare | null>(null);
+  const [share, setShare] = useState<ActiveSession | null>(null);
   const [shareError, setShareError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [showStats, setShowStats] = useState(false);
+  const [audioSupport, setAudioSupport] = useState<AudioSupport | null>(null);
+  const [audioStatus, setAudioStatus] = useState<AudioStatus | null>(null);
+  const [audioError, setAudioError] = useState<string | null>(null);
+  const shareRef = useRef<ActiveSession | null>(null);
 
   useEffect(() => {
     if (error) onLeave(`Falha ao conectar na sala: ${error}`);
     else if (ended) onLeave(ended);
   }, [error, ended, onLeave]);
+
+  useEffect(() => {
+    void window.sharelite.audioSupport().then(setAudioSupport);
+    return window.sharelite.onAudioStatus(setAudioStatus);
+  }, []);
 
   // Close viewers whose share ended or whose owner left.
   useEffect(() => {
@@ -42,12 +59,18 @@ export function RoomView({ session, onLeave }: Props) {
     setOpen((list) => (list.every((id) => sharing.has(id)) ? list : list.filter((id) => sharing.has(id))));
   }, [participants]);
 
+  const stopShare = useCallback(async () => {
+    const current = shareRef.current;
+    shareRef.current = null;
+    setShare(null);
+    setAudioStatus(null);
+    setAudioError(null);
+    await current?.audio?.stop().catch(() => undefined);
+    await current?.video.stop().catch(() => undefined);
+  }, []);
+
   // Stop sharing when leaving the room.
-  useEffect(() => {
-    return () => {
-      void share?.stop();
-    };
-  }, [share]);
+  useEffect(() => () => void stopShare(), [stopShare]);
 
   const openShare = useCallback((identity: string) => {
     setOpen((list) => (list.includes(identity) ? list : [...list, identity]));
@@ -58,9 +81,23 @@ export function RoomView({ session, onLeave }: Props) {
     setPicking(false);
     setStarting(true);
     setShareError(null);
+    setAudioError(null);
+    setAudioStatus(null);
     try {
-      const active = await startScreenShare(room, options, () => setShare(null));
+      // The window/screen going away ends the whole share (video and audio).
+      const video = await startScreenShare(room, options, () => void stopShare());
+      const active: ActiveSession = { video, audio: null };
+      shareRef.current = active;
       setShare(active);
+      if (options.audio) {
+        try {
+          active.audio = await startShareAudio(room, options.sourceKind, options.sourceId);
+          if (shareRef.current === active) setShare({ ...active });
+          else await active.audio.stop();
+        } catch (err) {
+          setAudioError(`Compartilhando sem áudio: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
     } catch (err) {
       setShareError(`Não foi possível compartilhar: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
@@ -68,13 +105,7 @@ export function RoomView({ session, onLeave }: Props) {
     }
   }
 
-  async function stop() {
-    const current = share;
-    setShare(null);
-    await current?.stop();
-  }
-
-  const ownStats = useTrackStats(share?.video, 'outbound', showStats);
+  const ownStats = useTrackStats(share?.video.video, 'outbound', showStats);
   const sharingOthers = participants.filter((p) => p.share && !p.isLocal);
   const connected = connection === ConnectionState.Connected;
 
@@ -91,7 +122,7 @@ export function RoomView({ session, onLeave }: Props) {
         <ParticipantList participants={participants} openShares={open} onOpenShare={openShare} />
         <footer className="sidebar-footer">
           {share ? (
-            <button type="button" className="danger" onClick={() => void stop()}>
+            <button type="button" className="danger" onClick={() => void stopShare()}>
               Parar de compartilhar
             </button>
           ) : (
@@ -111,13 +142,16 @@ export function RoomView({ session, onLeave }: Props) {
       <main className="stage">
         {share && (
           <div className="own-share" data-testid="own-share">
-            <span className="badge live">Ao vivo</span>
-            <span className="own-share-name">{share.options.sourceName}</span>
-            <span className="muted">
-              {share.options.resolution} · {share.options.fps} fps · {share.codec.toUpperCase()} ·{' '}
-              {share.options.content === 'motion' ? 'Jogo/vídeo' : 'Texto/código'}
-            </span>
-            {showStats && <StatsOverlay stats={ownStats} />}
+            <div className="own-share-row">
+              <span className="badge live">Ao vivo</span>
+              <span className="own-share-name">{share.video.options.sourceName}</span>
+              <span className="muted">
+                {share.video.options.resolution} · {share.video.options.fps} fps · {share.video.codec.toUpperCase()} ·{' '}
+                {share.video.options.content === 'motion' ? 'Jogo/vídeo' : 'Texto/código'}
+              </span>
+              {showStats && <StatsOverlay stats={ownStats} />}
+            </div>
+            <AudioStatusLine enabled={share.video.options.audio} status={audioStatus} error={audioError} />
           </div>
         )}
         {shareError && (
@@ -154,8 +188,8 @@ export function RoomView({ session, onLeave }: Props) {
 
       {picking && (
         <SharePicker
-          audioAvailable={false}
-          audioUnavailableReason="Áudio chega numa próxima versão."
+          audioAvailable={audioSupport ? audioSupport.supported : null}
+          audioUnavailableReason={audioSupport?.reason}
           onCancel={() => setPicking(false)}
           onStart={(o) => void start(o)}
         />

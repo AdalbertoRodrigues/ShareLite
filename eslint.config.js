@@ -30,6 +30,11 @@ export default tseslint.config(
     },
   },
   {
+    // CommonJS entry points (addon loader, Electron test fixtures).
+    files: ['**/*.cjs', '**/*.cts', 'native/index.js'],
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
+  {
     files: ['client/src/renderer/**/*.{ts,tsx}'],
     languageOptions: {
       globals: { ...globals.browser },

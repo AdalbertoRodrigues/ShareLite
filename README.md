@@ -19,17 +19,31 @@ de amigos (2 a 6 pessoas), com servidor auto-hospedado num VPS pequeno.
 
 ## Requisitos de desenvolvimento
 
-- Windows 10 build 20348+ ou Windows 11 (para o áudio por processo)
+- Windows 11 (o áudio por processo exige o build 20348+; o Windows 10 parou no 19045, e nele o
+  app transmite só vídeo, avisando na tela)
 - Node.js 22.18+ (testado com 24)
 - Visual Studio 2022 Build Tools com "Desktop development with C++" e Windows SDK (para o addon)
 - Docker Desktop (para testar o servidor localmente)
 
 ```powershell
-npm install        # instala tudo (inclui server/auth-service e compila o addon nativo)
+npm install                  # dependências (inclui server/auth-service)
+npx install-electron         # baixa o binário do Electron (o npm 11 não roda mais o postinstall dele)
+npm run build -w native      # compila o addon de áudio (MSVC do VS Build Tools; sem Python/CMake)
 npm run lint
 npm run typecheck
-npm test
+npm test                     # unitários + captura de áudio real (toca tons baixos por ~1 min)
 ```
+
+Testes end-to-end (apps Electron reais contra a stack local):
+
+```powershell
+docker compose -f server/docker-compose.dev.yml up -d --build
+cd client
+npm run test:e2e             # login, vídeo 1080p60 + latência, áudio, microfone
+```
+
+> Rodando de dentro do VS Code, a variável `ELECTRON_RUN_AS_NODE=1` herdada transforma o Electron
+> em Node; os testes a removem sozinhos. Para `npm run dev`, use um terminal normal.
 
 O guia completo de deploy passo a passo é escrito na Fase 6 (veja `PROGRESS.md`).
 
@@ -151,6 +165,69 @@ sudo systemctl enable --now caddy sharelite-auth livekit
 echo '15 5 * * 1 root systemctl restart livekit' | sudo tee /etc/cron.d/sharelite-livekit-restart
 ```
 
-O swap, o sysctl e o ufw são iguais nos dois modos: rode `sudo ./scripts/setup-vps.sh --no-up`
-para aplicá-los sem subir o Docker. Esse comando instala o Docker mesmo assim; se não quiser,
-pule essa etapa e configure o ufw manualmente com a tabela acima.
+O swap, o sysctl, o ufw e a geração das chaves são iguais nos dois modos. No modo systemd, rode
+`sudo ./scripts/setup-vps.sh --no-docker` (depois de instalar o Node) **antes** do passo 2: ele
+aplica tudo isso sem instalar o Docker.
+
+## Áudio (como funciona e garantias)
+
+### Microfone: nunca
+
+São seis camadas independentes, e qualquer uma delas sozinha já impede o vazamento:
+
+1. **Token do servidor**: só permite publicar `screen_share` e `screen_share_audio`. O teste E2E
+   tenta publicar uma track `microphone` contornando o cliente, e o LiveKit recusa
+   (`insufficient permissions`).
+2. **Permissões do Electron**: qualquer `getUserMedia` com áudio ou vídeo de dispositivo é negado
+   (`NotAllowedError`, verificado no app real).
+3. **`publishGuarded`**: toda publicação passa por uma função que só aceita as duas fontes de
+   screen share e confere o tipo da track.
+4. **Captura de tela**: o display-media handler nunca concede áudio. O loopback do sistema
+   (`audio: 'loopback'`) não é usado em lugar nenhum.
+5. **Teste estático** (`client/test/no-microphone.test.ts`) e **ESLint**: falham se o código usar
+   `getUserMedia`, `setMicrophoneEnabled`, `createLocalAudioTrack`, `'loopback'`, `audio: true` ou
+   a fonte `microphone`.
+6. **E2E**: pergunta ao próprio LiveKit (RoomService) quais tracks existem e falha se houver
+   alguma `MICROPHONE`.
+
+### Captura por processo (addon nativo `native/`)
+
+Addon C++ (node-addon-api) com a **WASAPI process loopback** (`ActivateAudioInterfaceAsync` +
+`AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK`), 48 kHz estéreo float. Ele roda num
+`utilityProcess` do Electron (um crash nativo não derruba o app) e entrega o PCM em blocos de 10 ms,
+por `MessagePort`, direto ao renderer. Lá o PCM vira uma `MediaStreamTrack`
+(`MediaStreamTrackGenerator`) publicada como áudio do screen share: **Opus estéreo a 128 kbps, sem
+DTX e sem RED**. Por não vir do `getUserMedia`, não passa por AGC/NS/EC.
+
+- **Compartilhar janela**: `INCLUDE_TARGET_PROCESS_TREE` no processo dono da janela, subindo até a
+  raiz enquanto o pai for o mesmo executável (navegadores, apps Electron e jogos tocam áudio em
+  processos filhos). Janelas UWP são resolvidas para o processo real do app.
+- **Compartilhar tela inteira (menos o Discord)**: a API só permite excluir **uma** árvore por
+  cliente de áudio, e mixar vários clientes `EXCLUDE` não funciona: o que exclui o Discord ainda
+  captura o ShareLite, o que exclui o ShareLite ainda captura o Discord, e a soma traz os dois de
+  volta. Então o ShareLite faz o contrário:
+  1. a cada 300 ms enumera as **sessões de áudio** do Windows (todas as saídas ativas);
+  2. para cada app tocando som que **não** está na lista de exclusão (nem descende de um processo
+     excluído), abre um cliente `INCLUDE_TARGET_PROCESS_TREE`;
+  3. **mixa** todos (pré-buffer de 20 ms, correção de deriva de clock) num único stream.
+
+  É *fail-closed*: só entra o que foi identificado como permitido. Se o Discord abrir, fechar ou
+  reiniciar, a exclusão é reaplicada sozinha na rodada seguinte. Se a árvore de um app passar a
+  conter o Discord (por exemplo, um launcher que o abriu), aquele app sai da captura e aparece como
+  "bloqueado por segurança". A UI mostra o que está sendo transmitido e o que está excluído.
+- **Sempre excluídos**: o próprio ShareLite (por PID, a árvore inteira, que inclui o áudio dos
+  outros streams que você está assistindo), outras instâncias `ShareLite.exe` e a lista
+  configurável, que por padrão é `Discord.exe`, `DiscordPTB.exe` e `DiscordCanary.exe` (editável
+  no seletor de compartilhamento).
+
+**Limitações conhecidas**
+
+- **Discord no navegador** (discord.com numa aba) não pode ser separado das outras abas do mesmo
+  navegador. Use o app do Discord.
+- Um app que acabou de começar a tocar som leva até ~0,3 s para entrar na transmissão.
+- Sons do sistema (notificações do Windows) não são transmitidos.
+- No Windows 10 (build < 20348) não há captura por processo: o app transmite só vídeo e avisa.
+
+Compilar o addon: `npm run build -w native`. Ele usa o MSVC do Visual Studio Build Tools (sem
+Python, node-gyp ou CMake) e linka a CRT estaticamente (`/MT`), então os amigos não precisam do
+VC++ Redistributable. Como só usa N-API, o mesmo binário funciona no Node e em qualquer Electron.

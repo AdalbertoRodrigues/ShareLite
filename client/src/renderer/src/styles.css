@@ -267,11 +267,33 @@ button[aria-pressed='true'] {
 .own-share {
   position: relative;
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  gap: 6px;
   padding: 10px 16px;
   border-bottom: 1px solid var(--border);
   background: var(--panel);
+}
+.own-share-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.audio-line {
+  font-size: 12px;
+}
+.exclusions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.exclusions input {
+  width: 320px;
+  margin-top: 0;
+  padding: 4px 8px;
+}
+.hint {
+  margin: 0;
 }
 .own-share-name {
   font-weight: 600;

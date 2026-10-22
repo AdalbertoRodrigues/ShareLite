@@ -1,4 +1,5 @@
-import type { CaptureSource, LoginRequest, LoginResult, SavedLogin } from '../shared/ipc';
+import type { AudioStartRequest, AudioStartResult, AudioStatus, AudioSupport } from '../shared/audio';
+import type { CaptureSource, ExcludedConfig, LoginRequest, LoginResult, SavedLogin } from '../shared/ipc';
 
 /** API exposed to the renderer as `window.sharelite`. */
 export interface ShareLiteApi {
@@ -8,6 +9,16 @@ export interface ShareLiteApi {
   listSources(): Promise<CaptureSource[]>;
   /** Must be called right before getDisplayMedia(). */
   selectSource(id: string): Promise<void>;
+  audioSupport(): Promise<AudioSupport>;
+  /**
+   * Starts per-process audio capture. The PCM MessagePort is delivered to the
+   * page with window.postMessage(AUDIO_PORT_MESSAGE) before this resolves.
+   */
+  audioStart(req: AudioStartRequest): Promise<AudioStartResult>;
+  audioStop(): Promise<void>;
+  onAudioStatus(listener: (status: AudioStatus) => void): () => void;
+  getExcludedProcesses(): Promise<ExcludedConfig>;
+  setExcludedProcesses(names: string[]): Promise<ExcludedConfig>;
 }
 
 declare global {

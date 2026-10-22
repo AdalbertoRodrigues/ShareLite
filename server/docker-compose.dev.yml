@@ -45,6 +45,8 @@ services:
     image: livekit/livekit-server:v1.13.7
     mem_limit: 320m
     ports:
+      # Server API for end-to-end assertions (local machine only).
+      - '127.0.0.1:7880:7880'
       - '7881:7881'
       - '${DEV_RTC_PORT_START:-52000}-${DEV_RTC_PORT_END:-52100}:${DEV_RTC_PORT_START:-52000}-${DEV_RTC_PORT_END:-52100}/udp'
     environment:

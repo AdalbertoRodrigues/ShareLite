@@ -136,3 +136,55 @@
 - Teste real entre redes diferentes (latência via internet, TURN).
 - CPU do LiveKit no VPS real com 1×1080p60 + 4 espectadores (`docker stats`).
 - Comportamento em GPUs NVIDIA/Intel dos amigos (o overlay mostra "(HW)" ou "(SW)" e o encoder).
+
+## Fase 5 — Áudio por processo + garantia de "nunca microfone" ✅
+
+**Feito**
+- Addon C++ (`native/`): WASAPI process loopback, cliente por árvore de processos, mixer com
+  timer de alta resolução (blocos de 10 ms, pré-buffer de 20 ms, correção de deriva), monitor de
+  sessões de áudio e lógica de exclusão *fail-closed* (detalhes no README, "Áudio"). Build próprio
+  com MSVC (sem Python, node-gyp ou CMake), CRT estática.
+- **Decisão de projeto (tela inteira)**: em vez de `EXCLUDE_TARGET_PROCESS_TREE`, que só exclui
+  uma árvore por cliente, o modo tela captura cada app com sessão de áudio via
+  `INCLUDE_TARGET_PROCESS_TREE` e mixa, pulando o Discord, o próprio ShareLite e a lista
+  configurável. É o "múltiplos clientes + mixagem" do pedido, feito do jeito que de fato exclui
+  várias árvores.
+- Modo janela: árvore do processo dono da janela (subindo até a raiz do mesmo executável; UWP
+  resolvido); recusa áudio se o app estiver na lista de exclusão.
+- Integração: addon num `utilityProcess` → `MessagePort` → `MediaStreamTrackGenerator` → track
+  `screen_share_audio` (Opus estéreo 128 kbps, sem DTX/RED). UI: checkbox de áudio no seletor,
+  editor da lista de exclusão, linha de status ("Áudio de: … · Excluídos: Discord, ShareLite ·
+  Bloqueados: …"), aviso quando o Windows não suporta e o compartilhamento segue sem áudio.
+
+**Bugs achados e corrigidos pelos testes**
+- Crash (`0xC0000005`) ao parar: os clientes COM eram liberados numa thread sem COM, depois do
+  `CoUninitialize` das threads MTA. Agora são liberados na própria thread de controle.
+- O processo que captura ganha uma sessão de áudio própria; sem tratamento, ele virava alvo e
+  podia "engolir" a árvore inteira. O motor agora se autoexclui.
+
+**Testado (automatizado)**
+- Captura nativa real (6 testes, tocando tons baixos): modo janela isola o app (áudio em processo
+  filho incluído); exclusão por PID; **"Discord" simulado** (cópia renomeada do Electron, com o
+  áudio num processo filho `Discord.exe`, como o app real) excluído por nome, **inclusive depois de
+  reiniciar no meio da captura**; *fail-closed* quando a árvore de um app contém o Discord; modo
+  janela recusa app excluído; blocos de 10 ms em tempo real.
+- E2E com o app real (5 testes): janela → o outro cliente recebe o tom do app e **não** o do
+  "Discord"; tela inteira → idem (nível ~0,021 contra ~0,00004), inclusive com o "Discord"
+  reiniciando, e a UI lista o Discord como excluído; Opus `stereo=1`, sem `usedtx`, 128 kbps;
+  Windows sem suporte → só vídeo e aviso na UI; **microfone**: `getUserMedia` negado, publicar
+  como `microphone` contornando o cliente é **recusado pelo servidor**, e o LiveKit confirma que
+  nenhuma track `MICROPHONE` existe.
+- Teste estático que falha se o código do cliente usar qualquer API de microfone ou de loopback.
+
+**Depende de teste manual seu (Discord real)**
+1. Feche o ShareLite. Entre numa chamada do Discord **app** (não o navegador) com alguém falando.
+2. Abra um vídeo do YouTube tocando (Chrome/Edge/Firefox).
+3. No ShareLite: Compartilhar → aba **Telas** → marque "Áudio do PC (sem Discord)" →
+   Compartilhar.
+4. Na barra "Ao vivo" confira: "Áudio de: chrome…" e "Excluídos: Discord…, ShareLite".
+5. No outro PC (ou numa segunda conta), assista: deve chegar **só** o áudio do YouTube, **nada**
+   da voz da chamada.
+6. Ainda compartilhando, feche e reabra o Discord e volte à chamada: a voz continua sem chegar.
+7. Teste também o modo **Janelas** com a janela do navegador: só o áudio dele.
+Se algo da chamada vazar, anote o que a linha "Áudio de:" mostrava naquele momento: é a lista
+exata do que está sendo capturado.

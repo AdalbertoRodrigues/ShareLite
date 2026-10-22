@@ -58,4 +58,18 @@ export const IPC = {
   forgetLogin: 'login:forget',
   listSources: 'capture:list-sources',
   selectSource: 'capture:select-source',
+  audioSupport: 'audio:support',
+  audioStart: 'audio:start',
+  audioStop: 'audio:stop',
+  audioGetExcluded: 'audio:get-excluded',
+  audioSetExcluded: 'audio:set-excluded',
 } as const;
+
+/** window.postMessage marker used by the preload to hand the PCM port to the page. */
+export const AUDIO_PORT_MESSAGE = 'sharelite-audio-port';
+
+export interface ExcludedConfig {
+  /** Names the user configured (or the defaults). */
+  names: string[];
+  defaults: string[];
+}

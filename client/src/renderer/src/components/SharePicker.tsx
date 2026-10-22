@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { CaptureSource } from '../../../shared/ipc';
 import type { ContentKind, FrameRate, Resolution, ShareOptions } from '../lib/shareConfig';
+import { ExclusionEditor } from './ExclusionEditor';
 
 interface Props {
   /** Null while unknown; false when Windows lacks process loopback. */
@@ -123,6 +124,17 @@ export function SharePicker({ audioAvailable, audioUnavailableReason, onCancel, 
             )}
           </fieldset>
         </div>
+
+        {audioAvailable === true && (
+          <>
+            <ExclusionEditor />
+            {audioOn && tab === 'screen' && (
+              <p className="muted small hint">
+                Discord no navegador não pode ser separado das outras abas: use o app do Discord.
+              </p>
+            )}
+          </>
+        )}
 
         <footer className="picker-footer">
           <button type="button" onClick={onCancel}>
