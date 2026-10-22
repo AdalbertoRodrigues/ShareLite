@@ -1,0 +1,68 @@
+# Local development / test stack (Docker Desktop friendly: bridge network,
+# plain HTTP on :8780, no TURN, fixed NON-SECRET dev credentials).
+#
+#   docker compose -f server/docker-compose.dev.yml up -d --build
+#   client server URL: http://localhost:8780   (override with DEV_HTTP_PORT)
+#
+# Set DEV_NODE_IP to this machine's LAN IP to test from another PC.
+# The dev RTC UDP range defaults to 52000-52100 because Windows/Hyper-V often
+# reserves ports around 50000 (see: netsh int ipv4 show excludedportrange udp).
+
+name: sharelite-dev
+
+services:
+  caddy:
+    image: caddy:2.11.6-alpine
+    mem_limit: 96m
+    ports:
+      - '${DEV_HTTP_PORT:-8780}:8080'
+    environment:
+      SITE_ADDRESS: ':8080'
+      AUTH_UPSTREAM: auth:3000
+      LIVEKIT_UPSTREAM: livekit:7880
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on: [auth, livekit]
+
+  auth:
+    build: ./auth-service
+    image: sharelite-auth:local
+    mem_limit: 96m
+    read_only: true
+    cap_drop: [ALL]
+    environment:
+      HOST: 0.0.0.0
+      PORT: '3000'
+      SHARE_KEY: ${DEV_SHARE_KEY:-dev-share-key-not-secret-0123456789}
+      LIVEKIT_API_KEY: devkey
+      LIVEKIT_API_SECRET: dev-secret-not-secret-0123456789abcdef
+      LIVEKIT_INTERNAL_URL: http://livekit:7880
+      # Caddy reaches auth from the Docker bridge network.
+      TRUST_PROXY: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      RATE_LIMIT_PER_MINUTE: ${DEV_RATE_LIMIT_PER_MINUTE:-10}
+
+  livekit:
+    image: livekit/livekit-server:v1.13.7
+    mem_limit: 320m
+    ports:
+      - '7881:7881'
+      - '${DEV_RTC_PORT_START:-52000}-${DEV_RTC_PORT_END:-52100}:${DEV_RTC_PORT_START:-52000}-${DEV_RTC_PORT_END:-52100}/udp'
+    environment:
+      GOMEMLIMIT: 256MiB
+      LIVEKIT_CONFIG: |
+        port: 7880
+        logging:
+          level: info
+        rtc:
+          port_range_start: ${DEV_RTC_PORT_START:-52000}
+          port_range_end: ${DEV_RTC_PORT_END:-52100}
+          tcp_port: 7881
+          use_external_ip: false
+          node_ip: ${DEV_NODE_IP:-127.0.0.1}
+        keys:
+          devkey: dev-secret-not-secret-0123456789abcdef
+        room:
+          auto_create: true
+          empty_timeout: 300
+          departure_timeout: 20
+          max_participants: 12

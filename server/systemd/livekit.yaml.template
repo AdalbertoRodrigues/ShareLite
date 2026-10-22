@@ -1,0 +1,27 @@
+# Rendered by: envsubst < livekit.yaml.template > /etc/sharelite/livekit.yaml
+# (variables come from server/.env). Same settings as docker-compose.yml.
+port: 7880
+logging:
+  level: info
+rtc:
+  port_range_start: 50000
+  port_range_end: 50100
+  tcp_port: 7881
+  use_external_ip: true
+keys:
+  ${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}
+room:
+  auto_create: true
+  empty_timeout: 300
+  departure_timeout: 20
+  max_participants: 12
+turn:
+  enabled: true
+  domain: ${DOMAIN}
+  tls_port: 5349
+  udp_port: 443
+  relay_range_start: 30000
+  relay_range_end: 30200
+  # Copied from Caddy's storage by ExecStartPre in livekit.service.
+  cert_file: /run/livekit/turn.crt
+  key_file: /run/livekit/turn.key

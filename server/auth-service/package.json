@@ -2,9 +2,31 @@
   "name": "@sharelite/auth-service",
   "private": true,
   "version": "0.1.0",
+  "description": "Issues LiveKit access tokens for the ShareLite room after checking the shared key.",
   "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
-    "typecheck": "echo \"no sources yet\"",
-    "test": "echo \"no tests yet\""
+    "build": "esbuild src/server.ts --bundle --platform=node --target=node24 --format=esm --minify --sourcemap --outfile=dist/server.mjs --banner:js=\"import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);\"",
+    "dev": "node --watch src/server.ts",
+    "start": "node dist/server.mjs",
+    "typecheck": "tsc -p .",
+    "test": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.ts"
+  },
+  "dependencies": {
+    "@fastify/rate-limit": "11.2.0",
+    "fastify": "5.12.5",
+    "livekit-server-sdk": "2.19.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.1",
+    "esbuild": "0.28.2",
+    "typescript": "6.0.3",
+    "vitest": "5.0.3"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
   }
 }

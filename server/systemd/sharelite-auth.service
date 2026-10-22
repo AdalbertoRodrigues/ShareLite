@@ -1,0 +1,21 @@
+[Unit]
+Description=ShareLite auth-service (POST /token)
+After=network-online.target livekit.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+EnvironmentFile=/etc/sharelite/sharelite.env
+Environment=NODE_ENV=production HOST=127.0.0.1 PORT=3000 LIVEKIT_INTERNAL_URL=http://127.0.0.1:7880 TRUST_PROXY=loopback
+ExecStart=/usr/bin/node --max-old-space-size=48 --enable-source-maps /opt/sharelite/auth/server.mjs
+Restart=always
+RestartSec=5
+MemoryMax=96M
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

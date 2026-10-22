@@ -1,0 +1,31 @@
+[Unit]
+Description=LiveKit SFU (ShareLite)
+After=network-online.target caddy.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=livekit
+Group=livekit
+EnvironmentFile=/etc/sharelite/sharelite.env
+Environment=GOMEMLIMIT=256MiB
+RuntimeDirectory=livekit
+RuntimeDirectoryMode=0750
+# Copy the certificate Caddy obtained (root-only files) so LiveKit can read it
+# for TURN/TLS. "+" runs this step as root. Fails (and retries) until it exists.
+ExecStartPre=+/bin/sh -c 'd=/var/lib/caddy/.local/share/caddy/certificates/acme-v02.api.letsencrypt.org-directory/${DOMAIN}; install -m 0640 -o root -g livekit "$$d/${DOMAIN}.crt" /run/livekit/turn.crt && install -m 0640 -o root -g livekit "$$d/${DOMAIN}.key" /run/livekit/turn.key'
+ExecStart=/usr/local/bin/livekit-server --config /etc/sharelite/livekit.yaml
+Restart=always
+RestartSec=10
+MemoryMax=320M
+LimitNOFILE=65536
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+# TURN/UDP on 443 needs to bind a privileged port.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+
+[Install]
+WantedBy=multi-user.target

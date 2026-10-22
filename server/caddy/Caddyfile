@@ -1,0 +1,38 @@
+{
+	# Let's Encrypt only (no ZeroSSL fallback) so the certificate path that
+	# LiveKit reads for TURN/TLS is deterministic.
+	email {$ACME_EMAIL:admin@localhost}
+	acme_ca https://acme-v02.api.letsencrypt.org/directory
+	admin off
+	servers {
+		# HTTP/3 disabled: UDP 443 is used by the LiveKit TURN/UDP server.
+		protocols h1 h2
+	}
+}
+
+{$SITE_ADDRESS} {
+	# Token endpoint and health check -> auth-service
+	handle /token {
+		reverse_proxy {$AUTH_UPSTREAM}
+	}
+	handle /healthz {
+		reverse_proxy {$AUTH_UPSTREAM}
+	}
+
+	# LiveKit signaling WebSocket (/rtc, /rtc/v1, /rtc/validate).
+	# The server API (/twirp) is intentionally NOT exposed.
+	handle /rtc* {
+		reverse_proxy {$LIVEKIT_UPSTREAM}
+	}
+
+	handle {
+		respond 404
+	}
+
+	header -Server
+	log {
+		output stdout
+		format console
+		level WARN
+	}
+}

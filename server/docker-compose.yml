@@ -1,0 +1,125 @@
+# Production stack for a small VPS (1 GB RAM).
+#
+# All services use host networking:
+#  - LiveKit needs many UDP ports and the real public IP (host mode avoids
+#    Docker's userland proxy / NAT overhead).
+#  - Docker-published ports bypass ufw; with host networking ufw stays the
+#    single source of truth for what is reachable from the Internet.
+# Internal ports (3000 auth, 7880 LiveKit HTTP) are blocked by ufw and only
+# reached by Caddy through 127.0.0.1.
+#
+# Secrets come from server/.env (see .env.example and scripts/generate-key.ts).
+
+name: sharelite
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '3'
+
+services:
+  caddy:
+    image: caddy:2.11.6-alpine
+    restart: unless-stopped
+    network_mode: host
+    mem_limit: 96m
+    memswap_limit: 96m
+    logging: *logging
+    environment:
+      GOMEMLIMIT: 64MiB
+      SITE_ADDRESS: ${DOMAIN:?set DOMAIN in server/.env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in server/.env}
+      AUTH_UPSTREAM: 127.0.0.1:3000
+      LIVEKIT_UPSTREAM: 127.0.0.1:7880
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  auth:
+    build: ./auth-service
+    image: sharelite-auth:local
+    restart: unless-stopped
+    network_mode: host
+    mem_limit: 96m
+    memswap_limit: 96m
+    logging: *logging
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    environment:
+      HOST: 127.0.0.1
+      PORT: '3000'
+      SHARE_KEY: ${SHARE_KEY:?run scripts/generate-key.ts first}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:?run scripts/generate-key.ts first}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?run scripts/generate-key.ts first}
+      LIVEKIT_INTERNAL_URL: http://127.0.0.1:7880
+      # Only Caddy (same host) may set X-Forwarded-For.
+      TRUST_PROXY: loopback
+    healthcheck:
+      test:
+        [
+          'CMD',
+          '/nodejs/bin/node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  livekit:
+    image: livekit/livekit-server:v1.13.7
+    restart: unless-stopped
+    network_mode: host
+    mem_limit: 320m
+    memswap_limit: 320m
+    logging: *logging
+    volumes:
+      # Caddy's certificate storage, read-only, for TURN/TLS.
+      - caddy_data:/certs:ro
+    environment:
+      GOMEMLIMIT: 256MiB
+      TURN_CERT: /certs/caddy/certificates/acme-v02.api.letsencrypt.org-directory/${DOMAIN}/${DOMAIN}.crt
+      TURN_KEY: /certs/caddy/certificates/acme-v02.api.letsencrypt.org-directory/${DOMAIN}/${DOMAIN}.key
+      LIVEKIT_CONFIG: |
+        port: 7880
+        logging:
+          level: info
+        rtc:
+          port_range_start: 50000
+          port_range_end: 50100
+          tcp_port: 7881
+          use_external_ip: true
+        keys:
+          ${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}
+        room:
+          auto_create: true
+          empty_timeout: 300
+          departure_timeout: 20
+          max_participants: 12
+        turn:
+          enabled: true
+          domain: ${DOMAIN}
+          tls_port: 5349
+          udp_port: 443
+          relay_range_start: 30000
+          relay_range_end: 30200
+          cert_file: /certs/caddy/certificates/acme-v02.api.letsencrypt.org-directory/${DOMAIN}/${DOMAIN}.crt
+          key_file: /certs/caddy/certificates/acme-v02.api.letsencrypt.org-directory/${DOMAIN}/${DOMAIN}.key
+    # TURN/TLS needs the certificate Caddy obtains on first start; wait for it
+    # instead of crash-looping.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        until [ -s "$$TURN_CERT" ] && [ -s "$$TURN_KEY" ]; do
+          echo "waiting for the TLS certificate from caddy ($$TURN_CERT)..."
+          sleep 5
+        done
+        exec /livekit-server
+
+volumes:
+  caddy_data:
+  caddy_config:
