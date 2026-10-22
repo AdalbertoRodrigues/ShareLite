@@ -45,7 +45,126 @@ npm run test:e2e             # login, vídeo 1080p60 + latência, áudio, microf
 > Rodando de dentro do VS Code, a variável `ELECTRON_RUN_AS_NODE=1` herdada transforma o Electron
 > em Node; os testes a removem sozinhos. Para `npm run dev`, use um terminal normal.
 
-O guia completo de deploy passo a passo é escrito na Fase 6 (veja `PROGRESS.md`).
+## Guia de deploy passo a passo
+
+Você vai precisar de: um VPS Ubuntu 24.04 limpo (2 vCPU / 1 GB funciona), acesso SSH como root ou
+com sudo, um domínio (ou um subdomínio grátis do DuckDNS) e, no seu PC Windows, os requisitos de
+desenvolvimento acima (para gerar o instalador).
+
+### 1. Domínio apontando para o VPS
+
+**Opção A, DuckDNS (grátis):**
+1. Entre em <https://www.duckdns.org> (login com Google/GitHub etc.).
+2. Crie um subdomínio, por exemplo `meugrupo`, que vira `meugrupo.duckdns.org`.
+3. No campo *current ip*, coloque o **IPv4 do VPS** e clique em *update ip*. O IP do VPS é fixo,
+   então não precisa de script de atualização.
+
+**Opção B, domínio próprio:** crie um registro **A** `share.seudominio.com` → IPv4 do VPS
+(TTL baixo, por exemplo 300).
+
+> **Cloudflare**: deixe o registro como **"DNS only" (nuvem cinza)**. O proxy laranja não repassa
+> UDP nem TURN e quebra o WebRTC.
+
+Confira de qualquer PC: `nslookup meugrupo.duckdns.org` deve responder com o IP do VPS.
+
+### 2. Firewall do painel do provedor
+
+Se o provedor tiver firewall próprio ("Firewall", "Security group", "Regras de entrada"), libere
+**entrada** para:
+
+- TCP: `22`, `80`, `443`, `5349`, `7881`
+- UDP: `443`, `50000-50100`
+
+(O que cada porta faz está na seção "Portas e firewall". O ufw dentro do VPS é configurado pelo
+script.)
+
+### 3. Levar o código para o VPS
+
+Se o repositório estiver num GitHub privado, basta `git clone`. Sem repositório remoto, use um
+*bundle* do git a partir do seu PC (PowerShell, na pasta do projeto):
+
+```powershell
+git bundle create sharelite.bundle --all
+scp sharelite.bundle root@meugrupo.duckdns.org:/root/
+```
+
+No VPS:
+
+```bash
+ssh root@meugrupo.duckdns.org
+apt update && apt install -y git
+git clone /root/sharelite.bundle /opt/sharelite      # ou: git clone <url-do-repo> /opt/sharelite
+cd /opt/sharelite
+```
+
+### 4. Rodar o setup (cria a chave e sobe tudo)
+
+```bash
+sudo ./scripts/setup-vps.sh --domain meugrupo.duckdns.org --email voce@exemplo.com
+```
+
+O script é idempotente (pode rodar de novo sem medo). Ele cria 2 GB de swap, ajusta o kernel,
+instala o Docker, configura o ufw, gera `server/.env` com a **chave de acesso** (uma vez só),
+confere o DNS, sobe Caddy + auth + LiveKit e agenda a recarga do certificado do TURN. No primeiro
+start, o Caddy obtém o certificado do Let's Encrypt (alguns segundos) e o LiveKit espera por ele.
+
+Para ver a chave depois: `sudo grep ^SHARE_KEY= /opt/sharelite/server/.env | cut -d= -f2-`
+
+### 5. Validar de fora
+
+No seu PC, no **Git Bash**, na pasta do projeto:
+
+```bash
+./scripts/check-network.sh meugrupo.duckdns.org --ssh root@meugrupo.duckdns.org
+```
+
+Tudo deve dar `[ OK ]`: DNS, portas TCP, HTTPS válido, sinalização do LiveKit, `/token` recusando
+chave errada, certificado do TURN/TLS, TURN/UDP respondendo STUN e a faixa UDP de mídia (com
+`--ssh`). Logs do servidor: `docker compose -f server/docker-compose.yml logs -f`. Uso de
+RAM/CPU: `docker stats`.
+
+### 6. Gerar o instalador (no seu PC Windows)
+
+```powershell
+npm install
+npx install-electron
+npm run dist
+```
+
+O resultado é `client\release\ShareLite-Setup-0.1.0.exe` (~120 MB; ele instala por usuário, sem
+pedir administrador, e cria atalhos).
+
+### 7. Distribuir para os amigos
+
+Mande por um canal privado: o **instalador**, a **URL** (`meugrupo.duckdns.org`) e a **chave**.
+
+- O instalador não é assinado digitalmente, então o Windows SmartScreen pode mostrar "O Windows
+  protegeu o computador": clique em **Mais informações → Executar assim mesmo**.
+- No primeiro login: Servidor = `meugrupo.duckdns.org`, um nome e a chave. Marque "Lembrar a
+  chave": ela fica criptografada pelo Windows (DPAPI).
+- Áudio por aplicativo exige **Windows 11**. No Windows 10 o app compartilha só o vídeo e avisa.
+
+### Operação do dia a dia
+
+| Tarefa                         | Como                                                                                               |
+| ------------------------------ | -------------------------------------------------------------------------------------------------- |
+| Atualizar o servidor           | `git pull` (ou copie um bundle novo e `git pull /root/sharelite.bundle main`) em `/opt/sharelite` e rode `sudo ./scripts/setup-vps.sh` de novo |
+| Trocar a chave (alguém saiu)   | `docker run --rm -v /opt/sharelite:/app -w /app node:24.21.0-alpine node scripts/generate-key.ts --env server/.env --rotate` e depois `docker compose -f server/docker-compose.yml up -d` |
+| Ver quem está conectado / logs | `docker compose -f server/docker-compose.yml logs -f livekit`                                      |
+| Reiniciar tudo                 | `docker compose -f server/docker-compose.yml restart`                                              |
+| Atualizar o app dos amigos     | gerar um novo instalador (suba `version` em `client/package.json`) e reenviar; ele instala por cima |
+
+### Problemas comuns
+
+- **`check-network` falha no HTTPS / LiveKit fica "waiting for the TLS certificate"**: o
+  Let's Encrypt não conseguiu validar. Confira o DNS (passo 1) e a porta **80/TCP** no painel
+  (passo 2) e veja `docker compose -f server/docker-compose.yml logs caddy`.
+- **Conecta, mas o vídeo não chega para alguém**: a rede dessa pessoa bloqueia UDP. O cliente cai
+  para TURN/TLS (5349) ou ICE/TCP (7881) sozinho, com um pouco mais de latência; confira essas
+  portas no painel.
+- **"Chave incorreta" para todo mundo depois de trocar a chave**: cada amigo precisa digitar a nova
+  chave (a antiga salva é descartada automaticamente).
+- **"Muitas tentativas"**: são 5 chaves erradas em 15 min, e aquele IP fica bloqueado por 15 min.
 
 ## Servidor
 

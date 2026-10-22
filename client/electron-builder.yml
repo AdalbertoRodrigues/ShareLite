@@ -1,0 +1,37 @@
+# Windows installer (NSIS). Build with:  npm run dist   (from the repo root)
+appId: io.sharelite.desktop
+productName: ShareLite
+copyright: ShareLite
+directories:
+  output: release
+  buildResources: build-resources
+files:
+  - out/**
+  - package.json
+  - '!**/*.map'
+# The renderer bundles all its dependencies (vite); main/preload/worker only
+# use Electron and Node built-ins, so package.json has no "dependencies" and
+# no node_modules are shipped.
+asar: true
+extraResources:
+  # Native audio addon: must live outside the asar archive to be loadable.
+  - from: ../native/build/Release/sharelite_audio.node
+    to: native/sharelite_audio.node
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: build-resources/icon.png
+  executableName: ShareLite
+  # No code-signing certificate: Windows SmartScreen shows a warning on first
+  # run (see README, "Distribuir o instalador").
+  signAndEditExecutable: true
+nsis:
+  oneClick: true
+  perMachine: false
+  allowElevation: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: ShareLite
+  deleteAppDataOnUninstall: false
+  artifactName: ShareLite-Setup-${version}.exe

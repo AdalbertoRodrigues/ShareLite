@@ -19,7 +19,8 @@
     "format:check": "prettier --check .",
     "typecheck": "tsc -p scripts && npm --prefix server/auth-service run typecheck && npm run typecheck --workspaces --if-present",
     "test": "npm --prefix server/auth-service test && npm test --workspaces --if-present",
-    "generate-key": "node scripts/generate-key.ts"
+    "generate-key": "node scripts/generate-key.ts",
+    "dist": "npm run build -w native && npm run dist -w client"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

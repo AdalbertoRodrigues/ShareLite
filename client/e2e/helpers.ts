@@ -43,8 +43,11 @@ export async function launchApp(
     // When launched from VS Code, this would turn Electron into plain Node.
     if (v !== undefined && k !== 'ELECTRON_RUN_AS_NODE') env[k] = v;
   }
+  // SL_APP_EXE=<path to ShareLite.exe> runs the suite against the packaged app.
+  const packaged = process.env.SL_APP_EXE;
   const app = await electron.launch({
-    args: [...chromiumArgs, join(__dirname, '..', 'out', 'main', 'index.js')],
+    ...(packaged ? { executablePath: packaged } : {}),
+    args: packaged ? chromiumArgs : [...chromiumArgs, join(__dirname, '..', 'out', 'main', 'index.js')],
     env: { ...env, SHARELITE_USER_DATA: userData, ...extraEnv },
   });
   const page = await app.firstWindow();

@@ -188,3 +188,53 @@
 7. Teste também o modo **Janelas** com a janela do navegador: só o áudio dele.
 Se algo da chamada vazar, anote o que a linha "Áudio de:" mostrava naquele momento: é a lista
 exata do que está sendo capturado.
+
+## Fase 6 — Instalador Windows + guia de deploy ✅
+
+**Feito**
+- `npm run dist` (raiz): compila o addon e gera `client/release/ShareLite-Setup-0.1.0.exe`
+  (electron-builder, NSIS de 1 clique, por usuário, sem pedir admin, atalhos na área de trabalho e no
+  menu Iniciar). O addon vai em `resources/native/` (fora do asar). Nenhum `node_modules` é
+  empacotado: o renderer é todo bundle do Vite.
+- Ícone gerado por script (`client/scripts/make-icon.mts`, sem dependências).
+- README com o guia completo: domínio (DuckDNS ou próprio; alerta sobre o proxy da Cloudflare),
+  portas no painel do provedor, envio do código ao VPS (git ou `git bundle`), `setup-vps.sh`,
+  validação com `check-network.sh`, geração e distribuição do instalador (SmartScreen), operação
+  (atualizar, trocar a chave, logs) e problemas comuns.
+
+**Testado (automatizado)**
+- Instalador gerado (~121 MB). A **suíte E2E inteira (10 testes) passou contra o app empacotado**
+  (`release/win-unpacked/ShareLite.exe`, via `SL_APP_EXE`): login, 1080p60 por hardware com latência
+  baixa, compartilhamentos simultâneos, áudio por janela e por tela sem o "Discord" (inclusive
+  reiniciando), Windows sem suporte, microfone recusado pelo servidor.
+
+**Depende de teste manual seu**
+- Rodar o instalador (não executei para não instalar o app de verdade na sua máquina) e o aviso do
+  SmartScreen.
+
+---
+
+## Critérios de aceite: situação
+
+| Critério | Situação |
+| --- | --- |
+| 2 clientes em redes diferentes, 1080p60, latência < ~300 ms | Local: 1920×1080 a 60 fps, H.264 por hardware, **66 ms** glass-to-glass. **Entre redes: teste manual.** |
+| Chave errada recusada; correta funciona; nome aparece | ✅ unitário + integração + E2E |
+| Janela transmite só o áudio daquele app | ✅ nativo + E2E (com "Discord" tocando ao lado) |
+| Tela inteira sem a voz do Discord, com o áudio do jogo/vídeo | ✅ com Discord simulado (nativo + E2E, inclusive reiniciando). **Discord real: teste manual (roteiro na Fase 5).** |
+| Nenhuma track de microfone, em nenhum cenário | ✅ 6 camadas, incluindo recusa pelo servidor e consulta ao LiveKit |
+| Servidor < 500 MB de RAM e < 30% de CPU (1×1080p60 + 4) | RAM: **~174 MB** medidos. CPU: ~32% de 1 núcleo no Docker Desktop (~16% de 2 vCPU equivalentes). **VPS real: teste manual.** |
+| Reproduzível a partir do README num VPS limpo | `setup-vps.sh` validado num Ubuntu 24.04 em container (modo `--no-docker`); **VPS real: teste manual.** |
+
+## Roteiro de testes manuais (resumo)
+
+1. **Deploy**: README → "Guia de deploy passo a passo" (passos 1 a 5). Os itens do
+   `check-network.sh … --ssh root@…` devem ficar todos `[ OK ]`.
+2. **Instalador**: `npm run dist`, instalar, passar pelo SmartScreen, logar.
+3. **Com amigos em outras redes**: um compartilha a tela em 1080p60 "Jogo/vídeo"; os outros clicam
+   em "Assistir" e ligam "Estatísticas". Esperado: RTT baixo, ~60 fps, "H264", codec "(HW)" no
+   overlay de quem transmite; atraso perceptível < 0,3 s (dá para conferir com um cronômetro na
+   tela). Repita com 2 pessoas compartilhando ao mesmo tempo.
+4. **Discord**: roteiro detalhado no fim da Fase 5.
+5. **Servidor sob carga**: durante o teste 3 com 4 espectadores, rode `docker stats` no VPS e anote
+   a RAM total e a CPU do LiveKit.
