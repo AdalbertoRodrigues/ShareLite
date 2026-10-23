@@ -91,6 +91,10 @@ services:
           port_range_end: 50100
           tcp_port: 7881
           use_external_ip: true
+          # Docker's bridge is unreachable for clients: never offer it as a candidate.
+          interfaces:
+            excludes:
+              - docker0
         keys:
           ${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}
         room:
