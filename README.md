@@ -59,7 +59,11 @@ desenvolvimento acima (para gerar o instalador).
 3. No campo *current ip*, coloque o **IPv4 do VPS** e clique em *update ip*. O IP do VPS é fixo,
    então não precisa de script de atualização.
 
-**Opção B, domínio próprio:** crie um registro **A** `share.seudominio.com` → IPv4 do VPS
+**Opção B, sslip.io (sem cadastro, bom para testes):** use `<ip-com-hifens>.sslip.io`, por exemplo
+`203-0-113-7.sslip.io`, que já resolve para aquele IP. Não serve o DNS público da AWS
+(`*.amazonaws.com`): o Let's Encrypt recusa esses nomes.
+
+**Opção C, domínio próprio:** crie um registro **A** `share.seudominio.com` → IPv4 do VPS
 (TTL baixo, por exemplo 300).
 
 > **Cloudflare**: deixe o registro como **"DNS only" (nuvem cinza)**. O proxy laranja não repassa
@@ -100,7 +104,7 @@ cd /opt/sharelite
 ### 4. Rodar o setup (cria a chave e sobe tudo)
 
 ```bash
-sudo ./scripts/setup-vps.sh --domain meugrupo.duckdns.org --email voce@exemplo.com
+sudo ./scripts/setup-vps.sh --domain meugrupo.duckdns.org
 ```
 
 O script é idempotente (pode rodar de novo sem medo). Ele cria 2 GB de swap, ajusta o kernel,
@@ -267,7 +271,7 @@ sudo install -m 600 server/.env /etc/sharelite/sharelite.env
 set -a; . server/.env; set +a
 envsubst < server/systemd/livekit.yaml.template | sudo tee /etc/sharelite/livekit.yaml >/dev/null
 sudo chgrp livekit /etc/sharelite/livekit.yaml && sudo chmod 640 /etc/sharelite/livekit.yaml
-printf 'SITE_ADDRESS=%s\nACME_EMAIL=%s\nAUTH_UPSTREAM=127.0.0.1:3000\nLIVEKIT_UPSTREAM=127.0.0.1:7880\n' "$DOMAIN" "$ACME_EMAIL" | sudo tee /etc/sharelite/caddy.env >/dev/null
+printf 'SITE_ADDRESS=%s\nAUTH_UPSTREAM=127.0.0.1:3000\nLIVEKIT_UPSTREAM=127.0.0.1:7880\n' "$DOMAIN" | sudo tee /etc/sharelite/caddy.env >/dev/null
 sudo cp server/caddy/Caddyfile /etc/caddy/Caddyfile
 
 # 3. auth-service (bundle único, sem node_modules)

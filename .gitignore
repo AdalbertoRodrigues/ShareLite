@@ -21,3 +21,8 @@ playwright-report/
 Thumbs.db
 .vscode/*
 !.vscode/extensions.json
+
+# Private keys (e.g. AWS key pairs)
+*.pem
+*.key
+*.ppk

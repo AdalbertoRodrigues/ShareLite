@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Idempotent VPS bootstrap for ShareLite (Ubuntu 24.04).
+# Idempotent VPS bootstrap for ShareLite (Ubuntu 24.04+).
 #
-#   sudo ./scripts/setup-vps.sh --domain share.example.duckdns.org --email you@example.com
+#   sudo ./scripts/setup-vps.sh --domain share.example.duckdns.org
 #
 # Safe to run again at any time: every step checks the current state first.
 # Steps: swap (2 GB) -> sysctl -> Docker -> ufw -> server/.env + keys -> DNS check
@@ -17,7 +17,6 @@ COMPOSE=(docker compose -f "$SERVER_DIR/docker-compose.yml" --env-file "$ENV_FIL
 RTC_UDP_RANGE="50000:50100"
 
 DOMAIN_ARG=""
-EMAIL_ARG=""
 SKIP_UP=0
 NO_DOCKER=0
 
@@ -27,9 +26,8 @@ die() { printf '\033[1;31m[error] %s\033[0m\n' "$*" >&2; exit 1; }
 
 usage() {
   cat <<EOF
-Usage: sudo $0 [--domain DOMAIN] [--email EMAIL] [--no-up] [--no-docker]
+Usage: sudo $0 [--domain DOMAIN] [--no-up] [--no-docker]
   --domain   public domain pointing to this VPS (stored in server/.env)
-  --email    e-mail for Let's Encrypt (stored in server/.env)
   --no-up    configure the machine but do not start the stack
   --no-docker  systemd mode (README): skip Docker, the stack and its cron job
 EOF
@@ -38,7 +36,7 @@ EOF
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --domain) DOMAIN_ARG="${2:-}"; shift 2 ;;
-    --email) EMAIL_ARG="${2:-}"; shift 2 ;;
+    --email) shift 2 ;;  # accepted for compatibility; no longer needed
     --no-up) SKIP_UP=1; shift ;;
     --no-docker) NO_DOCKER=1; SKIP_UP=1; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -148,22 +146,18 @@ setup_env() {
   log "Configuration (server/.env)"
   [[ -f "$ENV_FILE" ]] || { cp "$SERVER_DIR/.env.example" "$ENV_FILE"; chmod 600 "$ENV_FILE"; }
 
-  local domain email
+  local domain
   domain="${DOMAIN_ARG:-$(env_get DOMAIN)}"
-  email="${EMAIL_ARG:-$(env_get ACME_EMAIL)}"
   # Placeholders from server/.env.example count as "not configured".
   if [[ -z "$domain" || "$domain" == "sharelite.example.duckdns.org" ]]; then
     [[ -t 0 ]] || die "pass --domain (no TTY to ask)."
     read -rp "Domain pointing to this VPS (e.g. myshare.duckdns.org): " domain
   fi
-  if [[ -z "$email" || "$email" == "you@example.com" ]]; then
-    [[ -t 0 ]] || die "pass --email (no TTY to ask)."
-    read -rp "E-mail for Let's Encrypt: " email
-  fi
   [[ "$domain" =~ ^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]] || die "invalid domain: $domain"
-  [[ "$email" == *@* ]] || die "invalid e-mail: $email"
+  if [[ "$domain" == *.amazonaws.com ]]; then
+    die "Let's Encrypt refuses *.amazonaws.com names. Use DuckDNS or <ip-with-dashes>.sslip.io (e.g. 203-0-113-7.sslip.io)."
+  fi
   env_set DOMAIN "$domain"
-  env_set ACME_EMAIL "$email"
 
   # Generate SHARE_KEY / LiveKit credentials only if missing (never rotates here).
   if [[ $NO_DOCKER -eq 1 ]]; then

@@ -1,7 +1,7 @@
 {
 	# Let's Encrypt only (no ZeroSSL fallback) so the certificate path that
-	# LiveKit reads for TURN/TLS is deterministic.
-	email {$ACME_EMAIL:admin@localhost}
+	# LiveKit reads for TURN/TLS is deterministic. No account e-mail: Let's
+	# Encrypt no longer sends expiry notices and Caddy renews automatically.
 	acme_ca https://acme-v02.api.letsencrypt.org/directory
 	admin off
 	servers {

@@ -29,7 +29,6 @@ services:
     environment:
       GOMEMLIMIT: 64MiB
       SITE_ADDRESS: ${DOMAIN:?set DOMAIN in server/.env}
-      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in server/.env}
       AUTH_UPSTREAM: 127.0.0.1:3000
       LIVEKIT_UPSTREAM: 127.0.0.1:7880
     volumes:
