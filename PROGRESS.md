@@ -214,6 +214,48 @@ exata do que está sendo capturado.
 
 ---
 
+## Fase 7 — Hospedar em casa, sem VPS (botão "Hospedar") ✅
+
+**Feito**
+- O próprio ShareLite vira servidor: sobe o `livekit-server.exe` (binário oficial 1.13.7 para
+  Windows, baixado com verificação de SHA-256 e empacotado com a licença Apache-2.0) e um gateway
+  HTTPS próprio numa única porta TCP: `/token`, `/healthz` e proxy de `/rtc` (HTTP + WebSocket).
+  A API do LiveKit fica só em 127.0.0.1. A mídia usa **uma** porta UDP (7882) + ICE/TCP (7881).
+- O login reutiliza o mesmo código do auth-service do VPS (extraído para `TokenIssuer`, sem
+  Fastify): mesma chave em tempo constante, deduplicação de nomes, bloqueio por força bruta e
+  permissões só de screen share.
+- Certificado autoassinado gerado pelo app (encoder ASN.1 próprio, ECDSA P-256) e **código de
+  convite** (`sharelite:…`) com endereço, chave e impressão digital do certificado. O app dos amigos
+  aceita só esse certificado para aquele host. Antes de cada login a impressão digital é conferida
+  fora do Chromium, porque o Chromium guarda recusas em cache (bug achado pelo E2E).
+- UPnP próprio (SSDP multicast + unicast para o roteador, AddPortMapping/DeletePortMapping,
+  GetExternalIPAddress), com detecção de CGNAT. Regras do Firewall do Windows com uma única
+  elevação (UAC). Instruções manuais quando o roteador não aceita UPnP.
+- Telas: "Hospedar neste PC" (estado de cada etapa, convite com copiar, gerar novo convite, entrar
+  na própria sala, desligar), login aceitando convite, aviso "Você está hospedando" na sala.
+- Robustez: LiveKit reiniciado se cair; processo órfão de uma execução anterior é encerrado; portas
+  UPnP fechadas ao sair.
+
+**Testado (automatizado)**
+- Unitários: certificado (X.509 válido, autoassinado, handshake TLS real e fixação), convite
+  (ida/volta, adulterações), gateway (token, proxy HTTP e WebSocket, 404, rate limit, corpo
+  grande), UPnP contra um roteador simulado (inclusive o erro 725), armazenamento das credenciais
+  (nada em texto puro; trocar a chave mantém o certificado), config do LiveKit, CGNAT.
+- E2E (também no app empacotado): um app hospeda, outro entra com o convite, os dois se veem e o
+  compartilhamento de tela passa pelo LiveKit embutido; convite com certificado trocado é recusado
+  e o verdadeiro funciona logo em seguida. As outras 10 E2E continuam passando no app empacotado.
+- No seu roteador (192.168.3.1): o UPnP não respondeu (provavelmente desligado), e o app mostrou
+  as instruções manuais corretas (IP deste PC: 192.168.3.37).
+
+**Não testado (precisa de você)**
+- A criação das regras do Firewall do Windows: o comando foi bloqueado pela política de segurança
+  do meu ambiente, então só roda no seu uso real (vai aparecer o UAC uma vez).
+- Acesso de fora de casa: abrir as portas no roteador e um amigo entrar pela internet (ou você
+  pelo 4G do celular, com o notebook no hotspot). O IP público detectado foi 177.1.2.3.
+- Um roteador com UPnP ligado (abrir e fechar as portas automaticamente).
+
+---
+
 ## Critérios de aceite: situação
 
 | Critério | Situação |

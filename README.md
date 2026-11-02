@@ -45,6 +45,65 @@ npm run test:e2e             # login, vídeo 1080p60 + latência, áudio, microf
 > Rodando de dentro do VS Code, a variável `ELECTRON_RUN_AS_NODE=1` herdada transforma o Electron
 > em Node; os testes a removem sozinhos. Para `npm run dev`, use um terminal normal.
 
+## Hospedar em casa, sem VPS (botão "Hospedar")
+
+Qualquer um do grupo pode ser o servidor usando o próprio PC: o ShareLite já traz o servidor
+de mídia (LiveKit para Windows) e o login embutidos. Não precisa de VPS, domínio nem Docker.
+
+### Para quem vai hospedar
+
+1. Instale o ShareLite e abra. Na tela de login, clique em **Hospedar um servidor neste PC** →
+   **Ligar servidor**.
+2. O Windows pede permissão de administrador **uma vez** (para liberar as portas no Firewall do
+   Windows). Clique em **Sim**.
+3. O app tenta abrir as portas no roteador sozinho (UPnP). Se aparecer o aviso "O roteador não
+   abriu as portas sozinho", abra-as manualmente: entre na página do roteador (o app mostra o
+   endereço provável, por exemplo `http://192.168.0.1`; usuário e senha costumam estar na etiqueta
+   do aparelho), procure **Encaminhamento de portas** (Port Forwarding, Servidor virtual, NAT) e
+   crie três regras para o IP do seu PC (também mostrado no app):
+
+   | Protocolo | Porta |
+   | --------- | ----- |
+   | TCP       | 7880  |
+   | TCP       | 7881  |
+   | UDP       | 7882  |
+
+4. Clique em **Copiar convite** e mande o código para os amigos por um canal privado.
+5. Digite seu nome e clique em **Entrar na sala**. O servidor continua ligado enquanto o ShareLite
+   estiver aberto (inclusive se você sair da sala); para parar, use **Desligar servidor**.
+
+### Para os amigos
+
+Cole o **código de convite** (começa com `sharelite:`) no campo **Servidor ou código de convite**,
+digite seu nome e clique em **Entrar**. O convite já contém o endereço e a chave. Com "Lembrar"
+marcado, da próxima vez basta clicar em Entrar.
+
+### Como funciona (e por que é seguro)
+
+- O app sobe o `livekit-server.exe` como processo filho e, na frente dele, um servidor HTTPS
+  próprio numa única porta TCP (login + sinalização). A API administrativa do LiveKit fica só em
+  `127.0.0.1`. Toda a mídia usa **uma** porta UDP (mais uma TCP de reserva para quem tem UDP
+  bloqueado).
+- Sem domínio não existe certificado do Let's Encrypt. Por isso o app gera um certificado próprio
+  (uma vez) e coloca a **impressão digital** dele no convite. O app dos amigos aceita **somente**
+  esse certificado para aquele endereço: a conexão é criptografada e um impostor no meio do caminho
+  é recusado ("o certificado não confere"). As credenciais do host ficam criptografadas pelo
+  Windows (DPAPI).
+- **Gerar novo convite** troca a chave (útil se alguém saiu do grupo); convites antigos param de
+  funcionar.
+- Ao fechar o app, as portas abertas por UPnP são fechadas e o LiveKit é encerrado.
+
+### Limitações
+
+- **Upload**: o PC de quem hospeda reenvia cada transmissão para cada espectador. 1080p60 para 4
+  amigos ≈ 28 Mbps de upload.
+- **CGNAT**: se a operadora usa CGNAT (comum em fibra barata e 4G), abrir portas não adianta. O app
+  avisa quando consegue detectar (via UPnP); a solução é pedir um "IP público/válido" à operadora
+  ou usar um VPS.
+- **IP que muda**: se o IP público da casa mudar (reiniciar o roteador costuma mudar), o convite
+  muda. Mande o novo.
+- O PC precisa ficar ligado, com o ShareLite aberto.
+
 ## Guia de deploy passo a passo
 
 Você vai precisar de: um VPS Ubuntu 24.04 limpo (2 vCPU / 1 GB funciona), acesso SSH como root ou

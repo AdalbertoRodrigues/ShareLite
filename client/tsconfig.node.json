@@ -3,13 +3,17 @@
   "compilerOptions": {
     "lib": ["ES2023"],
     "types": ["node"],
-    "verbatimModuleSyntax": true
+    "verbatimModuleSyntax": true,
+    // The host mode reuses the auth-service sources, which import with ".ts".
+    "allowImportingTsExtensions": true
   },
   "include": [
     "electron.vite.config.ts",
     "vitest.config.ts",
     "src/main/**/*.ts",
     "src/shared/**/*.ts",
-    "test/main.test.ts"
+    "test/main.test.ts",
+    "test/host-*.test.ts",
+    "test/invite.test.ts"
   ]
 }

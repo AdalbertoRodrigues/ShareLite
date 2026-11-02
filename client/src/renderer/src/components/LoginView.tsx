@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { looksLikeInvite } from '../../../shared/invite';
 import type { LoginError, LoginResult, SavedLogin } from '../../../shared/ipc';
 
 export interface Session {
@@ -10,6 +11,9 @@ export interface Session {
 
 const ERRORS: Record<LoginError, string> = {
   invalid_url: 'URL do servidor inválida. Exemplo: share.seudominio.com',
+  invalid_invite: 'Código de convite inválido. Copie o código inteiro de novo.',
+  certificate_mismatch:
+    'O servidor não é o mesmo do convite (o certificado não confere). Peça um convite novo a quem hospeda.',
   missing_key: 'Informe a chave de acesso.',
   invalid_key: 'Chave incorreta.',
   invalid_username: 'Nome inválido: use até 24 letras, números, espaço, ponto, hífen ou _.',
@@ -29,9 +33,10 @@ function describe(result: Extract<LoginResult, { ok: false }>): string {
 interface Props {
   notice: string | null;
   onLoggedIn(session: Session): void;
+  onHost(): void;
 }
 
-export function LoginView({ notice, onLoggedIn }: Props) {
+export function LoginView({ notice, onLoggedIn, onHost }: Props) {
   const [saved, setSaved] = useState<SavedLogin | null>(null);
   const [serverUrl, setServerUrl] = useState('');
   const [username, setUsername] = useState('');
@@ -58,7 +63,7 @@ export function LoginView({ notice, onLoggedIn }: Props) {
         serverUrl,
         username,
         remember,
-        ...(key ? { key } : {}),
+        ...(key && !isInvite ? { key } : {}),
       });
       if (result.ok) {
         setKey('');
@@ -78,6 +83,7 @@ export function LoginView({ notice, onLoggedIn }: Props) {
   }
 
   const usingSavedKey = Boolean(saved?.hasKey) && !key;
+  const isInvite = looksLikeInvite(serverUrl);
 
   return (
     <main className="login">
@@ -86,12 +92,12 @@ export function LoginView({ notice, onLoggedIn }: Props) {
         <p className="muted">Compartilhamento de tela para o grupo.</p>
 
         <label>
-          Servidor
+          Servidor ou código de convite
           <input
             name="server"
             value={serverUrl}
             onChange={(e) => setServerUrl(e.target.value)}
-            placeholder="share.seudominio.com"
+            placeholder="share.seudominio.com ou sharelite:…"
             autoFocus={!serverUrl}
             required
             spellCheck={false}
@@ -110,19 +116,23 @@ export function LoginView({ notice, onLoggedIn }: Props) {
           />
         </label>
 
-        <label>
-          Chave de acesso
-          <input
-            name="key"
-            type="password"
-            value={key}
-            onChange={(e) => setKey(e.target.value)}
-            placeholder={usingSavedKey ? '•••••••• (chave salva)' : 'Cole a chave que você recebeu'}
-            required={!saved?.hasKey}
-            autoComplete="off"
-            spellCheck={false}
-          />
-        </label>
+        {isInvite ? (
+          <p className="muted small">A chave já está no código de convite.</p>
+        ) : (
+          <label>
+            Chave de acesso
+            <input
+              name="key"
+              type="password"
+              value={key}
+              onChange={(e) => setKey(e.target.value)}
+              placeholder={usingSavedKey ? '•••••••• (chave salva)' : 'Cole a chave que você recebeu'}
+              required={!saved?.hasKey}
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </label>
+        )}
 
         <label className="check">
           <input
@@ -151,6 +161,10 @@ export function LoginView({ notice, onLoggedIn }: Props) {
             Esquecer a chave salva
           </button>
         )}
+        <hr className="divider" />
+        <button type="button" onClick={onHost} data-testid="open-host">
+          Hospedar um servidor neste PC
+        </button>
       </form>
     </main>
   );

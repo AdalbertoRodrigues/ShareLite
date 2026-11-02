@@ -14,6 +14,8 @@ import { StatsOverlay, useTrackStats } from './StatsOverlay';
 
 interface Props {
   session: Session;
+  /** Invite code when this PC is hosting the room. */
+  invite?: string | null;
   onLeave(reason?: string): void;
 }
 
@@ -30,7 +32,7 @@ interface ActiveSession {
   audio: ActiveAudio | null;
 }
 
-export function RoomView({ session, onLeave }: Props) {
+export function RoomView({ session, invite, onLeave }: Props) {
   const { room, connection, participants, error, ended } = useRoom(session.livekitUrl, session.token);
   const [open, setOpen] = useState<string[]>([]);
   const [picking, setPicking] = useState(false);
@@ -118,6 +120,14 @@ export function RoomView({ session, onLeave }: Props) {
             {CONNECTION_LABEL[connection]}
           </span>
         </header>
+        {invite && (
+          <div className="hosting" data-testid="hosting">
+            <span>🖥 Você está hospedando</span>
+            <button type="button" className="link" onClick={() => void navigator.clipboard.writeText(invite)}>
+              Copiar convite
+            </button>
+          </div>
+        )}
         <h2 className="section-title">Online ({participants.length})</h2>
         <ParticipantList participants={participants} openShares={open} onOpenShare={openShare} />
         <footer className="sidebar-footer">

@@ -17,6 +17,8 @@ interface SettingsFile {
   encryptedKey?: string;
   clientId?: string;
   excludedProcesses?: string[];
+  /** host name -> pinned certificate fingerprint (servers joined with an invite code). */
+  pinnedCertificates?: Record<string, string>;
 }
 
 export class Settings {
@@ -72,6 +74,15 @@ export class Settings {
     this.save();
   }
 
+  pinnedCertificate(host: string): string | undefined {
+    return this.data.pinnedCertificates?.[host.toLowerCase()];
+  }
+
+  pinCertificate(host: string, fingerprint: string): void {
+    this.data.pinnedCertificates = { ...this.data.pinnedCertificates, [host.toLowerCase()]: fingerprint };
+    this.save();
+  }
+
   readKey(): string | null {
     if (!this.data.encryptedKey || !this.cipher.isEncryptionAvailable()) return null;
     try {
@@ -93,6 +104,11 @@ export class Settings {
     } else {
       delete this.data.encryptedKey;
     }
+    this.save();
+  }
+
+  saveUsername(username: string): void {
+    this.data.username = username;
     this.save();
   }
 

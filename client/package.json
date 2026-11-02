@@ -10,10 +10,11 @@
     "build": "electron-vite build",
     "preview": "electron-vite preview",
     "icon": "node scripts/make-icon.mts",
-    "dist": "electron-vite build && electron-builder --win --publish never",
+    "fetch-livekit": "node scripts/fetch-livekit.mts",
+    "dist": "node scripts/fetch-livekit.mts && electron-vite build && electron-builder --win --publish never",
     "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.preload.json && tsc -p tsconfig.web.json && tsc -p tsconfig.e2e.json",
     "test": "vitest run",
-    "test:e2e": "npm run build && playwright test"
+    "test:e2e": "node scripts/fetch-livekit.mts && npm run build && playwright test"
   },
   "devDependencies": {
     "@playwright/test": "1.64.0",

@@ -1,4 +1,5 @@
 import type { AudioStartRequest, AudioStartResult, AudioStatus, AudioSupport } from '../shared/audio';
+import type { HostStatus } from '../shared/host';
 import type { CaptureSource, ExcludedConfig, LoginRequest, LoginResult, SavedLogin } from '../shared/ipc';
 
 /** API exposed to the renderer as `window.sharelite`. */
@@ -19,6 +20,13 @@ export interface ShareLiteApi {
   onAudioStatus(listener: (status: AudioStatus) => void): () => void;
   getExcludedProcesses(): Promise<ExcludedConfig>;
   setExcludedProcesses(names: string[]): Promise<ExcludedConfig>;
+  hostStatus(): Promise<HostStatus>;
+  hostStart(): Promise<HostStatus>;
+  hostStop(): Promise<HostStatus>;
+  hostRotateKey(): Promise<HostStatus>;
+  /** Joins this PC's own hosted room. */
+  hostJoin(username: string): Promise<LoginResult>;
+  onHostStatus(listener: (status: HostStatus) => void): () => void;
 }
 
 declare global {

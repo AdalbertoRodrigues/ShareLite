@@ -17,6 +17,11 @@ extraResources:
   # Native audio addon: must live outside the asar archive to be loadable.
   - from: ../native/build/Release/sharelite_audio.node
     to: native/sharelite_audio.node
+  # Built-in host ("Hospedar"): LiveKit server binary (scripts/fetch-livekit.mts).
+  - from: vendor/livekit/livekit-server.exe
+    to: livekit/livekit-server.exe
+  - from: vendor/livekit/LICENSE
+    to: livekit/LICENSE
 win:
   target:
     - target: nsis

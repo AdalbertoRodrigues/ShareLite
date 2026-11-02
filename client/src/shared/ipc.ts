@@ -20,6 +20,8 @@ export interface LoginRequest {
 
 export type LoginError =
   | 'invalid_url'
+  | 'invalid_invite'
+  | 'certificate_mismatch'
   | 'missing_key'
   | 'invalid_key'
   | 'invalid_username'
@@ -63,6 +65,12 @@ export const IPC = {
   audioStop: 'audio:stop',
   audioGetExcluded: 'audio:get-excluded',
   audioSetExcluded: 'audio:set-excluded',
+  hostStatus: 'host:status',
+  hostStatusEvent: 'host:status-changed',
+  hostStart: 'host:start',
+  hostStop: 'host:stop',
+  hostJoin: 'host:join',
+  hostRotateKey: 'host:rotate-key',
 } as const;
 
 /** window.postMessage marker used by the preload to hand the PCM port to the page. */
