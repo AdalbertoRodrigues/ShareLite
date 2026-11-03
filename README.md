@@ -200,7 +200,7 @@ npx install-electron
 npm run dist
 ```
 
-O resultado é `client\release\ShareLite-Setup-0.1.0.exe` (~120 MB; ele instala por usuário, sem
+O resultado é `client\release\ShareLite-Setup-0.2.0.exe` (~120 MB; ele instala por usuário, sem
 pedir administrador, e cria atalhos).
 
 ### 7. Distribuir para os amigos
