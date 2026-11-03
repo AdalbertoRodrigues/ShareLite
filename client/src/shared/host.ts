@@ -20,8 +20,8 @@ export interface HostStatus {
     | { state: 'ok'; routerIp: string | null }
     | { state: 'unavailable' | 'failed'; detail?: string };
   firewall: 'pending' | 'present' | 'added' | 'declined' | 'skipped';
-  /** True when the router's WAN address is private/CGNAT or differs from the public IP. */
-  cgnat: boolean;
+  /** What is in front of the router (see classifyRouterWan); known only with UPnP. */
+  nat: 'none' | 'double' | 'cgnat';
   error?: string;
 }
 

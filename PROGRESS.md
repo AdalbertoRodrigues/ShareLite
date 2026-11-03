@@ -244,15 +244,20 @@ exata do que está sendo capturado.
 - E2E (também no app empacotado): um app hospeda, outro entra com o convite, os dois se veem e o
   compartilhamento de tela passa pelo LiveKit embutido; convite com certificado trocado é recusado
   e o verdadeiro funciona logo em seguida. As outras 10 E2E continuam passando no app empacotado.
-- No seu roteador (192.168.3.1): o UPnP não respondeu (provavelmente desligado), e o app mostrou
-  as instruções manuais corretas (IP deste PC: 192.168.3.37).
+- No seu roteador (Huawei, 192.168.3.1): na primeira versão o UPnP "não respondeu". A causa era
+  do app: o socket de descoberta ligado em 0.0.0.0 saía pelos adaptadores virtuais (Hyper-V/WSL/
+  Docker). Corrigido: a busca agora sai pela placa que alcança o roteador. Com isso o app abriu e
+  fechou as portas sozinho no Huawei, e descobriu que ele recebe 192.168.15.41 de outro aparelho
+  (o modem da operadora): NAT duplo. O app agora distingue NAT duplo (resolve-se no modem) de
+  CGNAT (só a operadora resolve) e mostra as instruções certas para cada caso.
 
 **Não testado (precisa de você)**
 - A criação das regras do Firewall do Windows: o comando foi bloqueado pela política de segurança
   do meu ambiente, então só roda no seu uso real (vai aparecer o UAC uma vez).
 - Acesso de fora de casa: abrir as portas no roteador e um amigo entrar pela internet (ou você
   pelo 4G do celular, com o notebook no hotspot). O IP público detectado foi 177.1.2.3.
-- Um roteador com UPnP ligado (abrir e fechar as portas automaticamente).
+- O acesso de fora no seu caso depende também do modem da operadora (192.168.15.x): redirecionar
+  as portas para 192.168.15.41, DMZ para 192.168.15.41 ou modo bridge.
 
 ---
 

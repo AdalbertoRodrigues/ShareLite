@@ -16,6 +16,24 @@ export function isPrivateOrCgnat(ip: string): boolean {
   return a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254);
 }
 
+/**
+ * What sits between the router and the Internet, from the router's WAN
+ * address (read over UPnP) and the public IP:
+ * - 'none': the router holds the public IP; its port mappings are enough.
+ * - 'double': the WAN is a LAN address (10/8, 172.16/12, 192.168/16), so
+ *   another home router (usually the ISP modem) is in front and needs the
+ *   same ports forwarded to this router, a DMZ, or bridge mode.
+ * - 'cgnat': the ISP shares the public IP (100.64/10, or a different public
+ *   address); nothing at home can open ports.
+ */
+export function classifyRouterWan(routerIp: string | null, publicIp: string): 'none' | 'double' | 'cgnat' {
+  if (routerIp === null || routerIp === publicIp) return 'none';
+  const m = IPV4.exec(routerIp);
+  const [a, b] = m ? [Number(m[1]), Number(m[2])] : [0, 0];
+  if (a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)) return 'double';
+  return 'cgnat';
+}
+
 /** Public IPv4 as seen from the Internet (several providers, first answer wins). */
 export async function detectPublicIp(fetchText: FetchText): Promise<string | null> {
   for (const url of ['https://api.ipify.org', 'https://icanhazip.com', 'https://ifconfig.me/ip']) {

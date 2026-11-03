@@ -154,7 +154,26 @@ export function HostView({ status, defaultName, onBack, onJoined }: Props) {
                   </div>
                 </Step>
               )}
-              {status.cgnat && (
+              {status.nat === 'double' && status.upnp.state === 'ok' && (
+                <Step warn>
+                  <div>
+                    Há <b>outro roteador na frente</b> deste (geralmente o modem da operadora): este roteador recebe o IP{' '}
+                    <b>{status.upnp.routerIp}</b> dele. No modem (costuma ser http://
+                    {status.upnp.routerIp?.replace(/\.\d+$/, '.1')}), faça uma destas:
+                  </div>
+                  <ul className="small">
+                    <li>
+                      redirecione as portas TCP {ports.tcp}, TCP {ports.rtcTcp} e UDP {ports.udp} para{' '}
+                      <b>{status.upnp.routerIp}</b>;
+                    </li>
+                    <li>
+                      ou coloque <b>{status.upnp.routerIp}</b> na DMZ do modem;
+                    </li>
+                    <li>ou peça à operadora para colocar o modem em modo bridge.</li>
+                  </ul>
+                </Step>
+              )}
+              {status.nat === 'cgnat' && (
                 <Step warn>
                   Sua operadora usa <b>CGNAT</b>: o IP do roteador não é o seu IP público, e abrir portas não basta. Peça um
                   IP público (às vezes chamado de "IP fixo" ou "IP válido") à operadora, ou use um VPS.

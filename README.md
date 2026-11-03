@@ -100,6 +100,9 @@ marcado, da próxima vez basta clicar em Entrar.
 - **CGNAT**: se a operadora usa CGNAT (comum em fibra barata e 4G), abrir portas não adianta. O app
   avisa quando consegue detectar (via UPnP); a solução é pedir um "IP público/válido" à operadora
   ou usar um VPS.
+- **Dois roteadores** (modem da operadora + roteador próprio): o UPnP abre as portas só no
+  roteador próprio. O app detecta e mostra o que fazer no modem: redirecionar as mesmas portas para
+  o IP do roteador, colocar o roteador na DMZ do modem, ou pôr o modem em modo bridge.
 - **IP que muda**: se o IP público da casa mudar (reiniciar o roteador costuma mudar), o convite
   muda. Mande o novo.
 - O PC precisa ficar ligado, com o ShareLite aberto.

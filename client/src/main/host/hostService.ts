@@ -9,7 +9,7 @@ import type { SecretCipher } from '../settings';
 import { startGateway, type Gateway } from './gateway';
 import { HostStore, type HostIdentity } from './hostStore';
 import { LivekitProcess } from './livekitProcess';
-import { defaultGateway, detectPublicIp, ensureFirewallRules, isPrivateOrCgnat, lanAddress, type FetchText } from './network';
+import { classifyRouterWan, defaultGateway, detectPublicIp, ensureFirewallRules, lanAddress, type FetchText } from './network';
 import { addPortMapping, deletePortMapping, discoverGateway, getExternalAddress, type UpnpGateway } from './upnp';
 
 export interface HostServiceOptions {
@@ -178,8 +178,7 @@ export class HostService {
       const routerIp = await getExternalAddress(gw).catch(() => null);
       // The router's WAN address must BE the public IP; otherwise there is a
       // second NAT (CGNAT) in front of it and opening ports cannot help.
-      const cgnat = routerIp !== null && (routerIp !== publicIp || isPrivateOrCgnat(routerIp));
-      if (this.status.state === 'running') this.update({ upnp: { state: 'ok', routerIp }, cgnat });
+      if (this.status.state === 'running') this.update({ upnp: { state: 'ok', routerIp }, nat: classifyRouterWan(routerIp, publicIp) });
     } catch (err) {
       this.update({ upnp: { state: 'failed', detail: err instanceof Error ? err.message : String(err) } });
     }
@@ -194,7 +193,7 @@ export class HostService {
       invite: null,
       upnp: { state: 'disabled' },
       firewall: 'pending',
-      cgnat: false,
+      nat: 'none',
     };
   }
 

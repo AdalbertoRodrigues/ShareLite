@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { HostStore } from '../src/main/host/hostStore';
 import { livekitConfig } from '../src/main/host/livekitProcess';
-import { isPrivateOrCgnat } from '../src/main/host/network';
+import { classifyRouterWan, isPrivateOrCgnat } from '../src/main/host/network';
 import type { SecretCipher } from '../src/main/settings';
 
 const cipher: SecretCipher = {
@@ -67,5 +67,14 @@ describe('CGNAT detection helpers', () => {
   it('classifies addresses', () => {
     for (const ip of ['10.0.0.1', '192.168.3.1', '172.20.1.1', '100.64.0.1', '100.127.255.254']) expect(isPrivateOrCgnat(ip), ip).toBe(true);
     for (const ip of ['177.1.2.3', '8.8.8.8', '100.128.0.1', '172.32.0.1']) expect(isPrivateOrCgnat(ip), ip).toBe(false);
+  });
+
+  it('tells a second home router from ISP CGNAT', () => {
+    expect(classifyRouterWan(null, '177.1.2.3')).toBe('none');
+    expect(classifyRouterWan('177.1.2.3', '177.1.2.3')).toBe('none');
+    expect(classifyRouterWan('192.168.15.41', '177.1.2.3')).toBe('double');
+    expect(classifyRouterWan('10.0.0.2', '177.1.2.3')).toBe('double');
+    expect(classifyRouterWan('100.72.1.9', '177.1.2.3')).toBe('cgnat');
+    expect(classifyRouterWan('187.9.9.9', '177.1.2.3')).toBe('cgnat');
   });
 });

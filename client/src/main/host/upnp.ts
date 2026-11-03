@@ -83,8 +83,13 @@ export async function gatewayFromLocation(location: string): Promise<UpnpGateway
  * The search is multicast AND unicast to `routerHint`: Windows Firewall may
  * drop multicast replies (they come from another address than the one we
  * sent to), while the unicast reply matches the outgoing packet.
+ * With a hint, the socket is bound to the LAN interface that reaches the
+ * router: on PCs with virtual adapters (Hyper-V, WSL, Docker) a socket bound
+ * to 0.0.0.0 sends the multicast out of the wrong interface and never sees
+ * the router's replies.
  */
 export async function discoverGateway(timeoutMs = 3000, routerHint?: string | null): Promise<UpnpGateway | null> {
+  const bindAddress = routerHint ? await localAddressFor(routerHint, SSDP_PORT).catch(() => undefined) : undefined;
   const locations = await new Promise<string[]>((resolve) => {
     const found = new Set<string>();
     const socket = createSocket({ type: 'udp4', reuseAddr: true });
@@ -101,7 +106,14 @@ export async function discoverGateway(timeoutMs = 3000, routerHint?: string | nu
       const location = /^location:\s*(\S+)/im.exec(msg.toString())?.[1];
       if (location) found.add(location);
     });
-    socket.bind(0, () => {
+    socket.bind(0, bindAddress, () => {
+      if (bindAddress) {
+        try {
+          socket.setMulticastInterface(bindAddress);
+        } catch {
+          // keep the OS default
+        }
+      }
       for (const st of SEARCH_TARGETS) {
         const search = [
           'M-SEARCH * HTTP/1.1',
