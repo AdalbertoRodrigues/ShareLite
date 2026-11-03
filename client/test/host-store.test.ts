@@ -1,10 +1,11 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { createServer, type AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { HostStore } from '../src/main/host/hostStore';
 import { livekitConfig } from '../src/main/host/livekitProcess';
-import { classifyRouterWan, isPrivateOrCgnat } from '../src/main/host/network';
+import { classifyRouterWan, findBusyPort, isPrivateOrCgnat } from '../src/main/host/network';
 import type { SecretCipher } from '../src/main/settings';
 
 const cipher: SecretCipher = {
@@ -76,5 +77,23 @@ describe('CGNAT detection helpers', () => {
     expect(classifyRouterWan('10.0.0.2', '177.1.2.3')).toBe('double');
     expect(classifyRouterWan('100.72.1.9', '177.1.2.3')).toBe('cgnat');
     expect(classifyRouterWan('187.9.9.9', '177.1.2.3')).toBe('cgnat');
+  });
+});
+
+describe('findBusyPort', () => {
+  it('reports a port held by another program, with its process name', async () => {
+    const server = createServer();
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const held = (server.address() as AddressInfo).port;
+    try {
+      const busy = await findBusyPort({ tcp: held, rtcTcp: held + 1, udp: held + 2 });
+      expect(busy).toMatchObject({ protocol: 'TCP', port: held });
+      expect(busy?.owner?.toLowerCase()).toMatch(/node/);
+      server.close();
+      await new Promise((r) => server.once('close', r));
+      expect(await findBusyPort({ tcp: held, rtcTcp: held + 1, udp: held + 2 })).toBeNull();
+    } finally {
+      server.close();
+    }
   });
 });

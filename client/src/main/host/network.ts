@@ -1,6 +1,7 @@
 // Host networking helpers: public IP, default gateway, Windows Firewall rules.
 import { execFile } from 'node:child_process';
 import { createSocket } from 'node:dgram';
+import { createServer } from 'node:net';
 import { promisify } from 'node:util';
 
 const run = promisify(execFile);
@@ -77,6 +78,57 @@ export interface HostPorts {
   rtcTcp: number;
   /** All WebRTC media (single muxed UDP port). */
   udp: number;
+}
+
+function canBind(protocol: 'TCP' | 'UDP', port: number, address: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (protocol === 'UDP') {
+      const socket = createSocket('udp4');
+      socket.once('error', () => resolve(false));
+      socket.bind(port, address, () => socket.close(() => resolve(true)));
+      return;
+    }
+    const server = createServer();
+    server.once('error', () => resolve(false));
+    server.listen({ port, host: address, exclusive: true }, () => server.close(() => resolve(true)));
+  });
+}
+
+/** Process name holding a port, from `netstat -ano` + `tasklist` (best effort). */
+async function portOwner(protocol: 'TCP' | 'UDP', port: number): Promise<string | null> {
+  try {
+    const { stdout } = await run('netstat', ['-ano', '-p', protocol === 'TCP' ? 'TCP' : 'UDP'], { windowsHide: true });
+    const pid = stdout
+      .split(/\r?\n/)
+      .map((line) => line.trim().split(/\s+/))
+      .find((cols) => cols[0] === protocol && cols[1]?.endsWith(`:${port}`) && (protocol === 'UDP' || cols[3] === 'LISTENING'))
+      ?.at(-1);
+    if (!pid) return null;
+    const { stdout: list } = await run('tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], { windowsHide: true });
+    return /^"([^"]+)"/.exec(list.trim())?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Finds the first host port another program already uses. LiveKit and the
+ * gateway listen on all interfaces, and the local join goes through
+ * 127.0.0.1, so TCP ports must be free on both.
+ */
+export async function findBusyPort(ports: HostPorts): Promise<{ protocol: 'TCP' | 'UDP'; port: number; owner: string | null } | null> {
+  const checks: Array<['TCP' | 'UDP', number]> = [
+    ['TCP', ports.tcp],
+    ['TCP', ports.rtcTcp],
+    ['UDP', ports.udp],
+  ];
+  for (const [protocol, port] of checks) {
+    const addresses = protocol === 'TCP' ? ['0.0.0.0', '127.0.0.1'] : ['0.0.0.0'];
+    for (const address of addresses) {
+      if (!(await canBind(protocol, port, address))) return { protocol, port, owner: await portOwner(protocol, port) };
+    }
+  }
+  return null;
 }
 
 export const FIREWALL_RULE_TCP = 'ShareLite Host (TCP)';

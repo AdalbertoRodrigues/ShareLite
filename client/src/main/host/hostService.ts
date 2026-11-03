@@ -9,7 +9,7 @@ import type { SecretCipher } from '../settings';
 import { startGateway, type Gateway } from './gateway';
 import { HostStore, type HostIdentity } from './hostStore';
 import { LivekitProcess } from './livekitProcess';
-import { classifyRouterWan, defaultGateway, detectPublicIp, ensureFirewallRules, lanAddress, type FetchText } from './network';
+import { classifyRouterWan, defaultGateway, detectPublicIp, ensureFirewallRules, findBusyPort, lanAddress, type FetchText } from './network';
 import { addPortMapping, deletePortMapping, discoverGateway, getExternalAddress, type UpnpGateway } from './upnp';
 
 export interface HostServiceOptions {
@@ -68,6 +68,11 @@ export class HostService {
     this.update({ ...this.emptyStatus(), state: 'starting', ports: identity.ports });
 
     try {
+      const busy = await findBusyPort(identity.ports);
+      if (busy) {
+        const owner = busy.owner ? ` (${busy.owner})` : '';
+        throw new Error(`a porta ${busy.protocol} ${busy.port} já está em uso por outro programa${owner}. Feche esse programa e tente de novo`);
+      }
       const publicIp = this.options.publicIpOverride ?? (await detectPublicIp(this.options.fetchText));
       if (!publicIp) throw new Error('sem acesso à internet (não foi possível descobrir o IP público)');
       const router = await defaultGateway();

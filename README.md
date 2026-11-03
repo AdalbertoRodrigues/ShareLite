@@ -42,6 +42,9 @@ cd client
 npm run test:e2e             # login, vídeo 1080p60 + latência, áudio, microfone
 ```
 
+> A stack de dev usa as portas 7880/7881, as mesmas do botão "Hospedar". Para hospedar no mesmo
+> PC, desligue-a antes: `docker compose -f server/docker-compose.dev.yml stop`.
+
 > Rodando de dentro do VS Code, a variável `ELECTRON_RUN_AS_NODE=1` herdada transforma o Electron
 > em Node; os testes a removem sozinhos. Para `npm run dev`, use um terminal normal.
 
