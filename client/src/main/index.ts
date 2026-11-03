@@ -6,7 +6,7 @@ import type { HostStatus } from '../shared/host';
 import { decodeInvite, inviteServerUrl, looksLikeInvite } from '../shared/invite';
 import { IPC, type ExcludedConfig, type LoginError, type LoginRequest, type LoginResult, type SavedLogin } from '../shared/ipc';
 import { AudioService } from './audio';
-import { requestToken } from './auth';
+import { requestToken } from '../shared/login';
 import { CaptureBroker } from './capture';
 import { HostService } from './host/hostService';
 import { checkPin } from './host/pinning';

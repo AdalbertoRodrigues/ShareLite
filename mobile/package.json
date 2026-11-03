@@ -1,0 +1,38 @@
+{
+  "name": "@sharelite/mobile",
+  "version": "0.2.0",
+  "main": "index.ts",
+  "dependencies": {
+    "@config-plugins/react-native-webrtc": "^15.0.2",
+    "@livekit/react-native": "^3.1.0",
+    "@livekit/react-native-expo-plugin": "^1.1.0",
+    "@livekit/react-native-webrtc": "^150.1.1",
+    "expo": "~58.0.22",
+    "expo-build-properties": "~58.0.12",
+    "expo-crypto": "~58.0.7",
+    "expo-keep-awake": "~58.0.3",
+    "expo-linking": "~58.0.15",
+    "expo-screen-orientation": "~58.0.3",
+    "expo-secure-store": "~58.0.2",
+    "expo-status-bar": "~58.0.4",
+    "expo-system-ui": "~58.0.7",
+    "livekit-client": "^2.23.0",
+    "react": "19.3.0",
+    "react-native": "0.88.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.1",
+    "@types/react": "~19.3.0",
+    "typescript": "~6.0.3",
+    "vitest": "^5.0.3"
+  },
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p test",
+    "build:android": "expo prebuild --platform android --no-install && node scripts/gradle.mts assembleRelease",
+    "build:android:emulator": "expo prebuild --platform android --no-install && node scripts/gradle.mts assembleRelease -PreactNativeArchitectures=x86_64"
+  },
+  "private": true
+}

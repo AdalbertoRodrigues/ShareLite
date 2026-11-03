@@ -2,10 +2,10 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { requestToken, type FetchLike } from '../src/main/auth';
+import { requestToken, type FetchLike } from '../src/shared/login';
 import { isPermissionAllowed, isPermissionCheckAllowed } from '../src/main/permissions';
 import { Settings, type SecretCipher } from '../src/main/settings';
-import { resolveServer } from '../src/main/url';
+import { resolveServer } from '../src/shared/url';
 
 describe('resolveServer', () => {
   it('defaults to https and derives the token and wss URLs', () => {

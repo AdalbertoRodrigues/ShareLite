@@ -1,0 +1,8 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true
+  },
+  "include": ["index.ts", "src/**/*.ts", "src/**/*.tsx", "modules/*/index.ts", "../client/src/shared/login.ts", "../client/src/shared/invite.ts", "../client/src/shared/url.ts"]
+}

@@ -5,3 +5,5 @@ build
 release
 package-lock.json
 *.md
+mobile/android
+mobile/.expo

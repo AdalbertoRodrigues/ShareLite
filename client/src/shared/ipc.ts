@@ -1,4 +1,7 @@
 // Types shared by the main process, the preload bridge and the renderer.
+import type { LoginError, LoginResult } from './login';
+
+export type { LoginError, LoginResult };
 
 export interface SavedLogin {
   serverUrl: string;
@@ -17,32 +20,6 @@ export interface LoginRequest {
   key?: string;
   remember: boolean;
 }
-
-export type LoginError =
-  | 'invalid_url'
-  | 'invalid_invite'
-  | 'certificate_mismatch'
-  | 'missing_key'
-  | 'invalid_key'
-  | 'invalid_username'
-  | 'rate_limited'
-  | 'unreachable'
-  | 'server_error';
-
-export type LoginResult =
-  | {
-      ok: true;
-      token: string;
-      identity: string;
-      room: string;
-      livekitUrl: string;
-    }
-  | {
-      ok: false;
-      error: LoginError;
-      retryAfterSec?: number;
-      detail?: string;
-    };
 
 export interface CaptureSource {
   /** desktopCapturer id: "screen:<id>:0" or "window:<hwnd>:0". */

@@ -261,6 +261,51 @@ exata do que está sendo capturado.
 
 ---
 
+## Fase 8 — App Android (só assistir) ✅
+
+**Feito**
+- `mobile/`: Expo SDK 58 + React Native 0.88 + `@livekit/react-native`, TypeScript. Login e
+  convite reaproveitam o código do desktop (`client/src/shared/login.ts`, `invite.ts`, `url.ts`,
+  movidos para lá e importados pelos dois apps).
+- Servidor: papel **espectador** no `POST /token` (`role: "viewer"` → `canPublish: false`, sem
+  fontes). Vale no VPS e no "Hospedar" (mesmo `TokenIssuer`).
+- Telas: login (servidor ou convite, chave guardada criptografada pelo Android Keystore via
+  `expo-secure-store`), sala (quem está compartilhando; abre sozinho quando só há um) e player em
+  tela cheia deitada, com pinça para zoom (até 6x), arrastar e toque duplo, som liga/desliga, Info
+  (resolução, fps, codec, decodificador). Só assina a transmissão que está sendo vista (poupa
+  dados móveis). Áudio no modo "mídia". Tela não apaga na sala. Links `sharelite:<convite>` abrem
+  o app com o convite.
+- Fixação de certificado para o "Hospedar": módulo Expo local em Kotlin
+  (`mobile/modules/sharelite-pinning`). Instala um `OkHttpClientFactory` no início do app; o fetch e
+  o WebSocket do React Native usam o mesmo cliente, então login e conexão da sala ficam fixados.
+  Hosts sem fixação seguem a verificação normal do Android. Antes do login, o certificado é
+  conferido à parte (mensagem "certificado não confere" em vez de "servidor inacessível").
+- APK: só `arm64-v8a` (35 MB), Android 7+, assinado com chave própria
+  (`scripts/make-keystore.mts`, fora do git). Build para o emulador (x86_64) separado.
+- Permissões do APK final: só internet, estado da rede, ajustes de áudio e wake lock. Microfone,
+  câmera, Bluetooth, armazenamento, vibração e biometria (declarados por bibliotecas) removidos
+  no `app.json`.
+
+**Testes**
+- Servidor: token de espectador não publica nada (19 testes).
+- Android, unitários (18): convite/links, matemática do zoom, varredura estática (nenhuma chamada
+  de captura/publicação, pede `role: "viewer"`), `blockedPermissions` e o manifesto final do APK
+  sem microfone/câmera.
+- E2E no emulador (`client/e2e/android.spec.ts`, `ANDROID_E2E=1`): o desktop hospeda e compartilha
+  a tela; o celular abre o link do convite, entra, abre a transmissão e decodifica H.264 (com o
+  decodificador de hardware do emulador); pelo servidor, o celular tem 0 faixas e
+  `canPublish: false`. Segundo teste: convite com certificado trocado é recusado e o verdadeiro
+  funciona em seguida.
+- Desktop: 57 unitários e os E2E do "Hospedar" continuam passando depois da mudança do código
+  compartilhado.
+
+**Não testado (precisa de você)**
+- Celular de verdade: atraso real, decodificação 1080p60, pinça no dedo, troca Wi-Fi ↔ 4G no meio
+  da transmissão, som com fone Bluetooth.
+- Contra o VPS: o servidor das EC2 ainda roda o auth-service antigo, que ignora o
+  `role: "viewer"` (o app continua sem publicar nada, mas o token não fica limitado). Atualizar o
+  VPS com `git pull` + `docker compose up -d --build` resolve.
+
 ## Critérios de aceite: situação
 
 | Critério | Situação |

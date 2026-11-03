@@ -76,7 +76,7 @@ export class TokenIssuer {
       };
     }
 
-    const body = (rawBody ?? {}) as { key?: unknown; username?: unknown; clientId?: unknown };
+    const body = (rawBody ?? {}) as { key?: unknown; username?: unknown; clientId?: unknown; role?: unknown };
     if (typeof body.key !== 'string' || !keysMatch(body.key, this.options.shareKey)) {
       this.failures.recordFailure(ip);
       return { status: 401, body: { error: 'invalid_key' } };
@@ -115,13 +115,15 @@ export class TokenIssuer {
       ttl: this.options.tokenTtlSeconds,
       attributes: client ? { [CLIENT_ATTRIBUTE]: client } : {},
     });
+    // Viewers (the Android app) can only watch: no publishing at all.
+    const viewer = body.role === 'viewer';
     token.addGrant({
       room: this.options.room,
       roomJoin: true,
       canSubscribe: true,
-      canPublish: true,
+      canPublish: !viewer,
       // Only screen share video and its audio. No microphone, no camera.
-      canPublishSources: ALLOWED_SOURCES,
+      canPublishSources: viewer ? [] : ALLOWED_SOURCES,
       canPublishData: false,
       canUpdateOwnMetadata: false,
     });

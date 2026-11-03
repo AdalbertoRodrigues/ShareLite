@@ -110,6 +110,18 @@ describe('POST /token', () => {
     expect(video.hidden).toBeFalsy();
   });
 
+  it('gives viewers a token that cannot publish anything', async () => {
+    const a = await makeApp();
+    const res = await requestToken(a, { key: SHARE_KEY, username: 'Celular', role: 'viewer' });
+    expect(res.statusCode).toBe(200);
+    const video = (await decode(res.json().token)).video!;
+    expect(video.roomJoin).toBe(true);
+    expect(video.canSubscribe).toBe(true);
+    expect(video.canPublish).toBe(false);
+    expect(video.canPublishData).toBe(false);
+    expect((video.canPublishSources as unknown as string[] | undefined) ?? []).toEqual([]);
+  });
+
   it('expires tokens after the configured TTL', async () => {
     const a = await makeApp({ config: { tokenTtlSeconds: 600 } });
     const claims = await decode((await requestToken(a, { key: SHARE_KEY, username: 'Ana' })).json().token);
