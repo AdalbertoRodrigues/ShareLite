@@ -32,6 +32,8 @@ export function livekitParticipantLister(url: string, apiKey: string, apiSecret:
 
 export interface TokenIssuerOptions {
   shareKey: string;
+  /** Second key that only ever yields watch-only tokens (the host's browser link). */
+  viewerKey?: string;
   livekitApiKey: string;
   livekitApiSecret: string;
   room: string;
@@ -77,7 +79,10 @@ export class TokenIssuer {
     }
 
     const body = (rawBody ?? {}) as { key?: unknown; username?: unknown; clientId?: unknown; role?: unknown };
-    if (typeof body.key !== 'string' || !keysMatch(body.key, this.options.shareKey)) {
+    const { shareKey, viewerKey } = this.options;
+    const fullKey = typeof body.key === 'string' && keysMatch(body.key, shareKey);
+    const watchKey = typeof body.key === 'string' && viewerKey !== undefined && keysMatch(body.key, viewerKey);
+    if (!fullKey && !watchKey) {
       this.failures.recordFailure(ip);
       return { status: 401, body: { error: 'invalid_key' } };
     }
@@ -115,8 +120,9 @@ export class TokenIssuer {
       ttl: this.options.tokenTtlSeconds,
       attributes: client ? { [CLIENT_ATTRIBUTE]: client } : {},
     });
-    // Viewers (the Android app) can only watch: no publishing at all.
-    const viewer = body.role === 'viewer';
+    // Viewers (Android app, browser page) can only watch: no publishing at all.
+    // The viewer key never grants more, whatever role the client asks for.
+    const viewer = !fullKey || body.role === 'viewer';
     token.addGrant({
       room: this.options.room,
       roomJoin: true,

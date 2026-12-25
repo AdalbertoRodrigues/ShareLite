@@ -1,7 +1,7 @@
 {
   "name": "@sharelite/client",
   "private": true,
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "ShareLite desktop client.",
   "author": "ShareLite",
   "main": "out/main/index.js",
@@ -11,14 +11,15 @@
     "preview": "electron-vite preview",
     "icon": "node scripts/make-icon.mts",
     "fetch-livekit": "node scripts/fetch-livekit.mts",
-    "dist": "node scripts/fetch-livekit.mts && electron-vite build && electron-builder --win --publish never",
+    "fetch-cloudflared": "node scripts/fetch-cloudflared.mts",
+    "dist": "node scripts/fetch-livekit.mts && node scripts/fetch-cloudflared.mts && electron-vite build && electron-builder --win --publish never",
     "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.preload.json && tsc -p tsconfig.web.json && tsc -p tsconfig.e2e.json",
     "test": "vitest run",
-    "test:e2e": "node scripts/fetch-livekit.mts && npm run build && playwright test"
+    "test:e2e": "node scripts/fetch-livekit.mts && node scripts/fetch-cloudflared.mts && npm run build && playwright test"
   },
   "devDependencies": {
     "@playwright/test": "1.64.0",
-    "@sharelite/native": "0.2.1",
+    "@sharelite/native": "0.3.0",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "5.2.0",

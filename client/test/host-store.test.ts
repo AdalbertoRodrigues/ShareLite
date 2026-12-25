@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { createServer, type AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -32,6 +32,7 @@ describe('HostStore', () => {
     const id = new HostStore(join(dir, 'host.json'), cipher).load();
     const raw = readFileSync(join(dir, 'host.json'), 'utf8');
     expect(raw).not.toContain(id.shareKey);
+    expect(raw).not.toContain(id.viewerKey);
     expect(raw).not.toContain(id.apiSecret);
     expect(raw).not.toContain('PRIVATE KEY');
     expect(raw).toContain('BEGIN CERTIFICATE'); // the certificate is public
@@ -43,8 +44,21 @@ describe('HostStore', () => {
     const before = store.load();
     const after = store.rotateKey();
     expect(after.shareKey).not.toBe(before.shareKey);
+    expect(after.viewerKey).not.toBe(before.viewerKey);
     expect(after.fingerprint).toBe(before.fingerprint);
     expect(new HostStore(join(dir, 'host.json'), cipher).load().shareKey).toBe(after.shareKey);
+  });
+
+  it('adds the viewer key to files from older versions without breaking invites', () => {
+    dir = mkdtempSync(join(tmpdir(), 'sl-host-'));
+    const path = join(dir, 'host.json');
+    const { viewerKey: _old, ...before } = new HostStore(path, cipher).load();
+    const { viewerKey: _sealed, ...file } = JSON.parse(readFileSync(path, 'utf8'));
+    writeFileSync(path, JSON.stringify(file));
+    const after = new HostStore(path, cipher).load();
+    expect(after).toMatchObject(before);
+    expect(after.viewerKey.length).toBeGreaterThanOrEqual(43);
+    expect(new HostStore(path, cipher).load()).toEqual(after);
   });
 });
 

@@ -22,7 +22,7 @@ function Step({ ok, warn, children }: { ok?: boolean; warn?: boolean; children: 
 
 export function HostView({ status, defaultName, onBack, onJoined }: Props) {
   const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<'invite' | 'web' | null>(null);
   const [name, setName] = useState(defaultName);
   const [joinError, setJoinError] = useState<string | null>(null);
   const { ports } = status;
@@ -38,11 +38,11 @@ export function HostView({ status, defaultName, onBack, onJoined }: Props) {
     }
   }
 
-  async function copy() {
-    if (!status.invite) return;
-    await navigator.clipboard.writeText(status.invite);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  async function copy(what: 'invite' | 'web', text: string | null) {
+    if (!text) return;
+    await navigator.clipboard.writeText(text);
+    setCopied(what);
+    setTimeout(() => setCopied(null), 2000);
   }
 
   async function join(event: FormEvent) {
@@ -59,6 +59,8 @@ export function HostView({ status, defaultName, onBack, onJoined }: Props) {
   }
 
   const running = status.state === 'running';
+  const web = status.web;
+  const webUrl = web && web.state !== 'starting' ? web.url : null;
   const manualPorts = status.upnp.state === 'unavailable' || status.upnp.state === 'failed';
 
   return (
@@ -186,17 +188,44 @@ export function HostView({ status, defaultName, onBack, onJoined }: Props) {
               <textarea readOnly value={status.invite ?? ''} data-testid="invite" rows={3} onFocus={(e) => e.currentTarget.select()} />
             </label>
             <div className="row">
-              <button type="button" className="primary" onClick={() => void copy()}>
-                {copied ? 'Copiado!' : 'Copiar convite'}
+              <button type="button" className="primary" onClick={() => void copy('invite', status.invite)}>
+                {copied === 'invite' ? 'Copiado!' : 'Copiar convite'}
               </button>
               <button
                 type="button"
                 className="link"
                 disabled={busy}
-                title="Gera uma chave nova: convites antigos param de funcionar"
+                title="Gera chaves novas: convites e links antigos param de funcionar"
                 onClick={() => void run(() => window.sharelite.hostRotateKey())}
               >
                 Gerar novo convite
+              </button>
+            </div>
+
+            <label className="invite-label">
+              Link do navegador: só para assistir, sem instalar nada
+              <textarea
+                readOnly
+                value={webUrl ?? 'Criando o link…'}
+                data-testid="web-link"
+                data-state={web?.state}
+                rows={2}
+                onFocus={(e) => e.currentTarget.select()}
+              />
+            </label>
+            {web?.state === 'tunnel' && (
+              <p className="muted small">O link muda cada vez que o servidor é ligado. A página passa pela Cloudflare; o vídeo vai direto deste PC.</p>
+            )}
+            {web?.state === 'direct' && (
+              <p className="warning small" data-testid="web-direct">
+                {web.detail ? `O link sem aviso (Cloudflare) não está disponível: ${web.detail}. ` : ''}
+                Neste link o navegador mostra “Sua conexão não é particular”: seus amigos devem clicar em <b>Avançado</b> e
+                depois em <b>Continuar</b>.
+              </p>
+            )}
+            <div className="row">
+              <button type="button" disabled={!webUrl} onClick={() => void copy('web', webUrl)}>
+                {copied === 'web' ? 'Copiado!' : 'Copiar link do navegador'}
               </button>
             </div>
 

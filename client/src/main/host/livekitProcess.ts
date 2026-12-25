@@ -66,11 +66,11 @@ room:
 }
 
 /**
- * A previous run that crashed or was killed can leave livekit-server.exe
- * running and holding the ports. Kill it, but only if that PID really is
- * livekit-server.exe (PIDs get reused).
+ * A previous run that crashed or was killed can leave a child (`exeName`)
+ * running, holding ports. Kill it, but only if that PID really is that
+ * program (PIDs get reused).
  */
-async function killOrphan(pidFile: string): Promise<void> {
+export async function killOrphan(pidFile: string, exeName: string): Promise<void> {
   let pid: number;
   try {
     pid = Number(readFileSync(pidFile, 'utf8'));
@@ -80,7 +80,7 @@ async function killOrphan(pidFile: string): Promise<void> {
   if (!Number.isInteger(pid) || pid <= 0) return;
   try {
     const { stdout } = await run('tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], { windowsHide: true });
-    if (/"livekit-server\.exe"/i.test(stdout)) {
+    if (stdout.toLowerCase().includes(`"${exeName.toLowerCase()}"`)) {
       process.kill(pid);
       await new Promise((r) => setTimeout(r, 500));
     }
@@ -116,7 +116,7 @@ export class LivekitProcess {
     this.stopping = false;
     this.httpPort = await freeLocalPort();
     mkdirSync(this.options.workDir, { recursive: true });
-    await killOrphan(join(this.options.workDir, 'livekit.pid'));
+    await killOrphan(join(this.options.workDir, 'livekit.pid'), 'livekit-server.exe');
     const configPath = join(this.options.workDir, 'livekit.yaml');
     writeFileSync(configPath, livekitConfig(this.options, this.httpPort), { mode: 0o600 });
     this.spawn(configPath);

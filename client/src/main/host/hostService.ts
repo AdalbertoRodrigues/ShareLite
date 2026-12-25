@@ -4,17 +4,21 @@
 import { join } from 'node:path';
 import { livekitParticipantLister, TokenIssuer } from '../../../../server/auth-service/src/tokens.ts';
 import { encodeInvite } from '../../shared/invite';
-import { DEFAULT_HOST_PORTS, type HostStatus } from '../../shared/host';
+import { DEFAULT_HOST_PORTS, watchLink, type HostStatus } from '../../shared/host';
 import type { SecretCipher } from '../settings';
 import { startGateway, type Gateway } from './gateway';
 import { HostStore, type HostIdentity } from './hostStore';
 import { LivekitProcess } from './livekitProcess';
 import { classifyRouterWan, defaultGateway, detectPublicIp, ensureFirewallRules, findBusyPort, lanAddress, type FetchText } from './network';
+import { CloudflareTunnel } from './tunnel';
 import { addPortMapping, deletePortMapping, discoverGateway, getExternalAddress, type UpnpGateway } from './upnp';
 
 export interface HostServiceOptions {
   dataDir: string;
   livekitBinary: string;
+  cloudflaredBinary: string;
+  /** Built renderer folder with the watch-only browser page. */
+  webDir: string;
   cipher: SecretCipher;
   fetchText: FetchText;
   onStatus: (status: HostStatus) => void;
@@ -24,6 +28,7 @@ export interface HostServiceOptions {
   portsOverride?: string | undefined;
   skipUpnp?: boolean;
   skipFirewall?: boolean;
+  skipTunnel?: boolean;
 }
 
 const MAPPING_DESCRIPTION = 'ShareLite';
@@ -33,6 +38,7 @@ export class HostService {
   private readonly store: HostStore;
   private livekit: LivekitProcess | null = null;
   private gateway: Gateway | null = null;
+  private tunnel: CloudflareTunnel | null = null;
   private upnpGateway: UpnpGateway | null = null;
   private identity: HostIdentity | null = null;
   private status: HostStatus;
@@ -99,6 +105,7 @@ export class HostService {
 
       const issuer = new TokenIssuer({
         shareKey: identity.shareKey,
+        viewerKey: identity.viewerKey,
         livekitApiKey: identity.apiKey,
         livekitApiSecret: identity.apiSecret,
         room: 'main',
@@ -115,6 +122,7 @@ export class HostService {
           keyPem: identity.keyPem,
           issuer,
           livekitPort: this.livekit.httpPort,
+          webDir: this.options.webDir,
         });
       } catch (err) {
         if ((err as NodeJS.ErrnoException).code === 'EADDRINUSE') {
@@ -128,6 +136,7 @@ export class HostService {
         invite: encodeInvite({ host: publicIp, port: identity.ports.tcp, key: identity.shareKey, fingerprint: identity.fingerprint }),
       });
 
+      this.startTunnel(identity, publicIp, this.gateway.tunnelPort);
       // Router ports in the background: the server already works on the LAN.
       void this.openRouterPorts(identity, publicIp, router);
     } catch (err) {
@@ -148,6 +157,8 @@ export class HostService {
         deletePortMapping(upnp, ports.udp, 'UDP'),
       ]);
     }
+    this.tunnel?.stop();
+    this.tunnel = null;
     await this.gateway?.close();
     this.gateway = null;
     this.livekit?.stop();
@@ -155,12 +166,31 @@ export class HostService {
     this.update({ ...this.emptyStatus(), ports: this.identity?.ports ?? DEFAULT_HOST_PORTS });
   }
 
-  /** Generates a new key (old invites stop working). Restarts if running. */
+  /** Generates new keys (old invites and browser links stop working). Restarts if running. */
   async rotateKey(): Promise<HostStatus> {
     const wasRunning = this.status.state === 'running';
     if (wasRunning) await this.stop();
     this.identity = this.store.rotateKey();
     return wasRunning ? this.start() : this.status;
+  }
+
+  /** Browser link: Cloudflare tunnel, or this PC's own address while there is none. */
+  private startTunnel(identity: HostIdentity, publicIp: string, port: number): void {
+    const direct = watchLink(`https://${publicIp}:${identity.ports.tcp}`, identity.viewerKey);
+    if (this.options.skipTunnel) {
+      this.update({ web: { state: 'direct', url: direct } });
+      return;
+    }
+    this.update({ web: { state: 'starting' } });
+    this.tunnel = new CloudflareTunnel({
+      binary: this.options.cloudflaredBinary,
+      workDir: join(this.options.dataDir, 'host'),
+      port,
+      fetchText: this.options.fetchText,
+      onUp: (origin) => this.update({ web: { state: 'tunnel', url: watchLink(origin, identity.viewerKey) } }),
+      onDown: (detail) => this.update({ web: { state: 'direct', url: direct, detail } }),
+    });
+    this.tunnel.start();
   }
 
   private async openRouterPorts(identity: HostIdentity, publicIp: string, router: string | null): Promise<void> {
@@ -196,6 +226,7 @@ export class HostService {
       publicIp: null,
       localIp: null,
       invite: null,
+      web: null,
       upnp: { state: 'disabled' },
       firewall: 'pending',
       nat: 'none',

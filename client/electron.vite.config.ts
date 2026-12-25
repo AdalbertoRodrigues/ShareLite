@@ -59,7 +59,11 @@ export default defineConfig({
     plugins: [react(), cspPlugin()],
     build: {
       rollupOptions: {
-        input: resolve(__dirname, 'src/renderer/index.html'),
+        input: {
+          index: resolve(__dirname, 'src/renderer/index.html'),
+          // Watch-only page the built-in host serves to browsers.
+          web: resolve(__dirname, 'src/renderer/web.html'),
+        },
       },
     },
   },

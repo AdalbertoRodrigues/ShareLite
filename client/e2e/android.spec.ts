@@ -61,6 +61,7 @@ test('the Android app joins with the invite link and watches a screen share', as
     SHARELITE_HOST_PORTS: '17880,17881,17882',
     SHARELITE_HOST_NO_UPNP: '1',
     SHARELITE_HOST_NO_FIREWALL: '1',
+    SHARELITE_HOST_NO_TUNNEL: '1',
   });
   apps.push(host);
   await host.page.getByTestId('open-host').click();
@@ -163,6 +164,7 @@ test('the Android app refuses an invite with another certificate (pinning)', asy
     SHARELITE_HOST_PORTS: '17880,17881,17882',
     SHARELITE_HOST_NO_UPNP: '1',
     SHARELITE_HOST_NO_FIREWALL: '1',
+    SHARELITE_HOST_NO_TUNNEL: '1',
   });
   apps.push(host);
   await host.page.getByTestId('open-host').click();

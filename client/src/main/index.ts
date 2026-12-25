@@ -32,6 +32,12 @@ function livekitBinary(): string {
     : join(__dirname, '..', '..', 'vendor', 'livekit', 'livekit-server.exe');
 }
 
+function cloudflaredBinary(): string {
+  return app.isPackaged
+    ? join(process.resourcesPath, 'cloudflared', 'cloudflared.exe')
+    : join(__dirname, '..', '..', 'vendor', 'cloudflared', 'cloudflared.exe');
+}
+
 function hardenSession(): void {
   const ses = session.defaultSession;
   const debug = Boolean(process.env.SHARELITE_DEBUG);
@@ -229,6 +235,8 @@ void app.whenReady().then(() => {
   host = new HostService({
     dataDir: app.getPath('userData'),
     livekitBinary: livekitBinary(),
+    cloudflaredBinary: cloudflaredBinary(),
+    webDir: join(__dirname, '../renderer'),
     cipher: safeStorage,
     fetchText: async (url) => (await net.fetch(url, { signal: AbortSignal.timeout(5000) })).text(),
     onStatus: (status) => mainWindow?.webContents.send(IPC.hostStatusEvent, status),
@@ -236,6 +244,7 @@ void app.whenReady().then(() => {
     portsOverride: process.env.SHARELITE_HOST_PORTS,
     skipUpnp: Boolean(process.env.SHARELITE_HOST_NO_UPNP),
     skipFirewall: Boolean(process.env.SHARELITE_HOST_NO_FIREWALL),
+    skipTunnel: Boolean(process.env.SHARELITE_HOST_NO_TUNNEL),
   });
   hardenSession();
   registerIpc();

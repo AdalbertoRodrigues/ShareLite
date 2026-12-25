@@ -22,6 +22,11 @@ extraResources:
     to: livekit/livekit-server.exe
   - from: vendor/livekit/LICENSE
     to: livekit/LICENSE
+  # Tunnel for the browser link (scripts/fetch-cloudflared.mts).
+  - from: vendor/cloudflared/cloudflared.exe
+    to: cloudflared/cloudflared.exe
+  - from: vendor/cloudflared/LICENSE
+    to: cloudflared/LICENSE
 win:
   target:
     - target: nsis
@@ -29,7 +34,7 @@ win:
   icon: build-resources/icon.png
   executableName: ShareLite
   # No code-signing certificate: Windows SmartScreen shows a warning on first
-  # run (see README, "Distribuir o instalador").
+  # run (see README).
   signAndEditExecutable: true
 nsis:
   oneClick: true

@@ -1,7 +1,7 @@
 {
   "name": "@sharelite/native",
   "private": true,
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "WASAPI process-loopback audio capture addon (Windows only).",
   "type": "commonjs",
   "main": "index.js",

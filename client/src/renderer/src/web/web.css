@@ -1,0 +1,31 @@
+/* Only for the browser page; everything else comes from styles.css. */
+.web-login {
+  width: min(380px, 94vw);
+}
+.sound-blocked {
+  margin: 8px auto 0;
+}
+
+/* Touch screens have no hover: keep volume and full screen reachable. */
+@media (hover: none) {
+  .viewer .viewer-bar {
+    opacity: 1;
+  }
+}
+
+/* Phones and narrow windows: the video on top, the list below. */
+@media (max-width: 760px) {
+  .web-room {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .web-room .stage {
+    grid-row: 1;
+  }
+  .web-room .sidebar {
+    grid-row: 2;
+    max-height: 45vh;
+    border-right: none;
+    border-top: 1px solid var(--border);
+  }
+}

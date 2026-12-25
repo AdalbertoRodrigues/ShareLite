@@ -9,6 +9,8 @@ import { createHostCertificate } from './cert';
 
 export interface HostIdentity {
   shareKey: string;
+  /** Key in the browser link: only lets people watch. */
+  viewerKey: string;
   apiKey: string;
   apiSecret: string;
   certPem: string;
@@ -25,10 +27,14 @@ interface StoredFile {
   ports: HostPortsView;
   /** Encrypted (base64) unless `plain` is true. */
   shareKey: string;
+  /** Missing in files written before 0.3.0. */
+  viewerKey?: string;
   apiSecret: string;
   keyPem: string;
   plain?: boolean;
 }
+
+const newKey = () => randomBytes(32).toString('base64url');
 
 export class HostStore {
   private readonly path: string;
@@ -41,11 +47,15 @@ export class HostStore {
 
   /** Loads the host identity, creating it (once) on first use. */
   load(): HostIdentity {
+    let identity: HostIdentity;
+    let upgrade: boolean;
     try {
       const file = JSON.parse(readFileSync(this.path, 'utf8')) as StoredFile;
       const open = (v: string) => (file.plain ? v : this.cipher.decryptString(Buffer.from(v, 'base64')));
-      return {
+      upgrade = !file.viewerKey;
+      identity = {
         shareKey: open(file.shareKey),
+        viewerKey: file.viewerKey ? open(file.viewerKey) : newKey(),
         apiKey: file.apiKey,
         apiSecret: open(file.apiSecret),
         certPem: file.certPem,
@@ -56,11 +66,14 @@ export class HostStore {
     } catch {
       return this.create();
     }
+    // Upgrade in place: existing invites must keep working.
+    if (upgrade) this.save(identity);
+    return identity;
   }
 
-  /** New key: everyone needs the new invite code. The certificate is kept. */
+  /** New keys: everyone needs the new invite code or browser link. The certificate is kept. */
   rotateKey(): HostIdentity {
-    const identity = { ...this.load(), shareKey: randomBytes(32).toString('base64url') };
+    const identity = { ...this.load(), shareKey: newKey(), viewerKey: newKey() };
     this.save(identity);
     return identity;
   }
@@ -74,7 +87,8 @@ export class HostStore {
   private create(): HostIdentity {
     const cert = createHostCertificate();
     const identity: HostIdentity = {
-      shareKey: randomBytes(32).toString('base64url'),
+      shareKey: newKey(),
+      viewerKey: newKey(),
       apiKey: `API${randomBytes(8).toString('hex')}`,
       apiSecret: randomBytes(32).toString('hex'),
       certPem: cert.certPem,
@@ -96,6 +110,7 @@ export class HostStore {
       fingerprint: identity.fingerprint,
       ports: identity.ports,
       shareKey: seal(identity.shareKey),
+      viewerKey: seal(identity.viewerKey),
       apiSecret: seal(identity.apiSecret),
       keyPem: seal(identity.keyPem),
       ...(plain ? { plain: true } : {}),

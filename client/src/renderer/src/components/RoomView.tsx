@@ -16,6 +16,8 @@ interface Props {
   session: Session;
   /** Invite code when this PC is hosting the room. */
   invite?: string | null;
+  /** Watch-only browser link when this PC is hosting. */
+  webLink?: string | null;
   onLeave(reason?: string): void;
 }
 
@@ -32,7 +34,7 @@ interface ActiveSession {
   audio: ActiveAudio | null;
 }
 
-export function RoomView({ session, invite, onLeave }: Props) {
+export function RoomView({ session, invite, webLink, onLeave }: Props) {
   const { room, connection, participants, error, ended } = useRoom(session.livekitUrl, session.token);
   const [open, setOpen] = useState<string[]>([]);
   const [picking, setPicking] = useState(false);
@@ -126,6 +128,11 @@ export function RoomView({ session, invite, onLeave }: Props) {
             <button type="button" className="link" onClick={() => void navigator.clipboard.writeText(invite)}>
               Copiar convite
             </button>
+            {webLink && (
+              <button type="button" className="link" onClick={() => void navigator.clipboard.writeText(webLink)}>
+                Copiar link do navegador
+              </button>
+            )}
           </div>
         )}
         <h2 className="section-title">Online ({participants.length})</h2>

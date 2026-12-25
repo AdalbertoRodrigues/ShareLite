@@ -26,6 +26,7 @@ export function App() {
       <RoomView
         session={session}
         invite={hosting ? host.invite : null}
+        webLink={hosting && host.web && host.web.state !== 'starting' ? host.web.url : null}
         onLeave={(reason) => {
           setNotice(reason ?? null);
           setSession(null);

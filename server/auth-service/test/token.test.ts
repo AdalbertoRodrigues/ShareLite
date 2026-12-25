@@ -5,6 +5,7 @@ import { buildApp, CLIENT_ATTRIBUTE, type ParticipantLister } from '../src/app.t
 import { loadConfig, type Config } from '../src/config.ts';
 import { keysMatch } from '../src/key.ts';
 import { normalizeUsername, pickIdentity } from '../src/identity.ts';
+import { TokenIssuer } from '../src/tokens.ts';
 
 const SHARE_KEY = 'test-share-key-0123456789abcdefghijkl';
 const API_KEY = 'APItestkey';
@@ -120,6 +121,31 @@ describe('POST /token', () => {
     expect(video.canPublish).toBe(false);
     expect(video.canPublishData).toBe(false);
     expect((video.canPublishSources as unknown as string[] | undefined) ?? []).toEqual([]);
+  });
+
+  it('never lets the viewer key publish, whatever role is asked', async () => {
+    const viewerKey = 'viewer-key-0123456789abcdefghijklmnop';
+    const issuer = new TokenIssuer({
+      shareKey: SHARE_KEY,
+      viewerKey,
+      livekitApiKey: API_KEY,
+      livekitApiSecret: API_SECRET,
+      room: 'main',
+      tokenTtlSeconds: 600,
+      maxFailures: 5,
+      failureWindowMs: 60_000,
+      lockoutMs: 60_000,
+      listParticipants: async () => [],
+    });
+    const publish = async (body: object) => {
+      const res = await issuer.issue('1.2.3.4', body);
+      expect(res.status).toBe(200);
+      return (await decode(res.body.token as string)).video!.canPublish;
+    };
+    expect(await publish({ key: viewerKey, username: 'Web' })).toBe(false);
+    expect(await publish({ key: viewerKey, username: 'Web', role: 'publisher' })).toBe(false);
+    expect(await publish({ key: SHARE_KEY, username: 'Ana' })).toBe(true);
+    expect((await issuer.issue('1.2.3.4', { key: 'wrong', username: 'X' })).status).toBe(401);
   });
 
   it('expires tokens after the configured TTL', async () => {
