@@ -13,7 +13,7 @@ SERVER_DIR="$REPO_DIR/server"
 ENV_FILE="$SERVER_DIR/.env"
 COMPOSE=(docker compose -f "$SERVER_DIR/docker-compose.yml" --env-file "$ENV_FILE")
 
-# Ports (keep in sync with server/docker-compose.yml and README).
+# Ports (keep in sync with server/docker-compose.yml and docs/vps.md).
 RTC_UDP_RANGE="50000:50100"
 
 DOMAIN_ARG=""
@@ -29,7 +29,7 @@ usage() {
 Usage: sudo $0 [--domain DOMAIN] [--no-up] [--no-docker]
   --domain   public domain pointing to this VPS (stored in server/.env)
   --no-up    configure the machine but do not start the stack
-  --no-docker  systemd mode (README): skip Docker, the stack and its cron job
+  --no-docker  systemd mode (docs/vps.md): skip Docker, the stack and its cron job
 EOF
 }
 
@@ -161,7 +161,7 @@ setup_env() {
 
   # Generate SHARE_KEY / LiveKit credentials only if missing (never rotates here).
   if [[ $NO_DOCKER -eq 1 ]]; then
-    command -v node >/dev/null || die "--no-docker needs Node.js >= 22.18 installed (see README)."
+    command -v node >/dev/null || die "--no-docker needs Node.js >= 22.18 installed (see docs/vps.md)."
     node "$REPO_DIR/scripts/generate-key.ts" --env "$ENV_FILE" --quiet
   else
     docker run --rm -u "$(stat -c %u "$ENV_FILE"):$(stat -c %g "$ENV_FILE")" \

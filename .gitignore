@@ -1,31 +1,63 @@
+# Dependencies
 node_modules/
+
+# Build output
 dist/
 out/
 build/
 release/
 coverage/
-*.log
 *.tsbuildinfo
+*.node
+*.apk
+*.aab
 
-# Secrets
-.env
-.env.*
-!.env.example
+# Downloaded binaries (client/scripts/fetch-*.mts)
+client/vendor/
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
 
 # Test artifacts
 test-results/
 playwright-report/
+blob-report/
+
+# Environment files (server/.env holds the keys)
+.env
+.env.*
+!.env.example
+
+# Private keys, certificates and signing material: never commit
+*.pem
+*.key
+*.ppk
+*.p8
+*.p12
+*.pfx
+*.jks
+*.keystore
+keystore.properties
+id_rsa*
+id_ed25519*
+
+# Files the app and the server generate with secrets inside
+host.json
+livekit.yaml
+
+# Repository bundles copied to the VPS (docs/vps.md)
+*.bundle
+
+# Local tool settings
+.claude/settings.local.json
 
 # OS / editor
 .DS_Store
 Thumbs.db
+desktop.ini
+.idea/
+*.swp
 .vscode/*
 !.vscode/extensions.json
-
-# Private keys (e.g. AWS key pairs)
-*.pem
-*.key
-*.ppk
-
-# Downloaded binaries (scripts/fetch-livekit.mts)
-client/vendor/

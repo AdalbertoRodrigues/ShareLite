@@ -131,6 +131,6 @@ echo
 if [[ $failures -eq 0 ]]; then
   printf '\033[32mAll checks passed.\033[0m\n'
 else
-  printf '\033[31m%d check(s) failed.\033[0m See README > "Portas e firewall".\n' "$failures"
+  printf '\033[31m%d check(s) failed.\033[0m See docs/vps.md > "Portas e firewall".\n' "$failures"
   exit 1
 fi

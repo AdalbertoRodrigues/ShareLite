@@ -142,7 +142,7 @@
 **Feito**
 - Addon C++ (`native/`): WASAPI process loopback, cliente por árvore de processos, mixer com
   timer de alta resolução (blocos de 10 ms, pré-buffer de 20 ms, correção de deriva), monitor de
-  sessões de áudio e lógica de exclusão *fail-closed* (detalhes no README, "Áudio"). Build próprio
+  sessões de áudio e lógica de exclusão *fail-closed* (detalhes em `docs/audio.md`). Build próprio
   com MSVC (sem Python, node-gyp ou CMake), CRT estática.
 - **Decisão de projeto (tela inteira)**: em vez de `EXCLUDE_TARGET_PROCESS_TREE`, que só exclui
   uma árvore por cliente, o modo tela captura cada app com sessão de áudio via
@@ -255,7 +255,7 @@ exata do que está sendo capturado.
 - A criação das regras do Firewall do Windows: o comando foi bloqueado pela política de segurança
   do meu ambiente, então só roda no seu uso real (vai aparecer o UAC uma vez).
 - Acesso de fora de casa: abrir as portas no roteador e um amigo entrar pela internet (ou você
-  pelo 4G do celular, com o notebook no hotspot). O IP público detectado foi 177.1.2.3.
+  pelo 4G do celular, com o notebook no hotspot).
 - O acesso de fora no seu caso depende também do modem da operadora (192.168.15.x): redirecionar
   as portas para 192.168.15.41, DMZ para 192.168.15.41 ou modo bridge.
 
@@ -306,6 +306,30 @@ exata do que está sendo capturado.
   `role: "viewer"` (o app continua sem publicar nada, mas o token não fica limitado). Atualizar o
   VPS com `git pull` + `docker compose up -d --build` resolve.
 
+## Fase 9 — Assistir pelo navegador ("Hospedar") ✅
+
+**Feito**
+- Página só para assistir em `/assistir#<chave>`, servida pelo gateway do host. Reusa o player, a lista
+  e a conexão do app (`client/src/renderer/web.html` e `src/web/`).
+- Túnel automático (`client/src/main/host/tunnel.ts`): `cloudflared` 2026.12.2 embutido, com SHA-256
+  fixo em `scripts/fetch-cloudflared.mts`. Se falhar ou cair, vale o link direto (certificado próprio) e
+  o app tenta de novo após 5 s, 30 s e 2 min.
+- `viewerKey`: chave que só gera token de espectador. Arquivos `host.json` antigos ganham a chave sem
+  invalidar convites.
+- Pelo túnel, os limites de tentativas usam o IP do visitante (`CF-Connecting-IP`); na porta pública
+  esse cabeçalho é ignorado.
+- Correção: desligar o servidor ou fechar o app com alguém na sala ficava travado, esperando os
+  WebSockets abertos.
+
+**Testes**
+- Unitários: chave de espectador, rotas da página, túnel (log, falha), migração do `host.json`,
+  desligamento com gente conectada.
+- E2E (`client/e2e/web.spec.ts`) no Chrome instalado: link direto com vídeo e som; com
+  `TUNNEL_E2E=1`, o túnel real da Cloudflare com vídeo.
+
+**Não testado (precisa de você)**
+- Amigo em outra rede, Firefox e navegador do celular.
+
 ## Critérios de aceite: situação
 
 | Critério | Situação |
@@ -320,7 +344,7 @@ exata do que está sendo capturado.
 
 ## Roteiro de testes manuais (resumo)
 
-1. **Deploy**: README → "Guia de deploy passo a passo" (passos 1 a 5). Os itens do
+1. **Deploy**: `docs/vps.md` → "Guia de deploy passo a passo" (passos 1 a 5). Os itens do
    `check-network.sh … --ssh root@…` devem ficar todos `[ OK ]`.
 2. **Instalador**: `npm run dist`, instalar, passar pelo SmartScreen, logar.
 3. **Com amigos em outras redes**: um compartilha a tela em 1080p60 "Jogo/vídeo"; os outros clicam
