@@ -1,12 +1,12 @@
 # ShareLite
 
+> 🤖 **Todo o desenvolvimento deste projeto foi feito 100% via IA**, com o
+> [Claude Code](https://claude.com/claude-code): código, testes e documentação. O histórico de cada
+> etapa está em [PROGRESS.md](PROGRESS.md).
+
 Compartilhamento de tela de baixa latência para um grupo pequeno de amigos (2 a 6 pessoas), no
 estilo do Discord, em até 1080p60 e com o **seu próprio servidor**: o PC de alguém do grupo ou um
 VPS pequeno.
-
-> 🤖 **Este projeto é 100% feito com IA.** Todo o código, os testes e a documentação foram escritos
-> com o [Claude Code](https://claude.com/claude-code). O histórico de cada etapa está em
-> [PROGRESS.md](PROGRESS.md).
 
 ## O que ele faz
 
@@ -198,9 +198,6 @@ Mais detalhes: [servidor num VPS](docs/vps.md) · [app Android](docs/android.md)
   uma chave própria, que não permite transmitir.
 - As chaves salvas no PC são criptografadas pelo Windows (DPAPI).
 - **Convites e links dão acesso à sala.** Envie-os só por canais privados.
-- Chaves (`*.pem`, `*.key`, keystores), arquivos `.env` e binários ficam fora do git. Guarde um backup
-  da [chave de assinatura do Android](docs/android.md): sem ela, não dá para atualizar o app
-  instalado.
 
 ## Licença
 
