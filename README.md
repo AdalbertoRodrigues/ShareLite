@@ -146,7 +146,7 @@ npm test                 # unitários e captura de áudio real (toca tons baixos
 ```
 
 Se o Vitest falhar com `Cannot read properties of undefined (reading 'config')`, o terminal abriu a pasta
-com `c:` minúsculo, o que é comum no VS Code. Entre de novo com `cd C:\\caminho\\do\\projeto`.
+com `c:` minúsculo, o que é comum no VS Code. Entre de novo com `cd C:\caminho\do\projeto`.
 
 Os testes de ponta a ponta abrem o app de verdade e **capturam a sua tela**:
 
