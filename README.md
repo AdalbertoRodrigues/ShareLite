@@ -201,5 +201,5 @@ Mais detalhes: [servidor num VPS](docs/vps.md) · [app Android](docs/android.md)
 
 ## Licença
 
-Projeto privado, sem licença de uso ou redistribuição. O instalador inclui o LiveKit e o
+O código está público para consulta, sem licença de uso ou redistribuição. O instalador inclui o LiveKit e o
 `cloudflared`, ambos sob a licença Apache 2.0.
