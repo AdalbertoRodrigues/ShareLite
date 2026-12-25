@@ -29,7 +29,7 @@ VPS pequeno.
 
 ### Windows
 
-1. Execute o `ShareLite-Setup-<versão>.exe`. Peça o arquivo a quem mantém o grupo ou
+1. Baixe o `ShareLite-Setup-<versão>.exe` em [Releases](https://github.com/AdalbertoRodrigues/ShareLite/releases/latest) e execute, ou
    [compile o seu](#compilar).
 2. O instalador não é assinado, então o Windows pode mostrar "O Windows protegeu o computador".
    Clique em **Mais informações → Executar assim mesmo**.
@@ -39,7 +39,7 @@ Ele instala só para o seu usuário, sem pedir administrador. Para transmitir co
 
 ### Android
 
-Instale o `ShareLite-<versão>.apk` e permita "instalar apps desta fonte" quando o Android pedir.
+Baixe o `ShareLite-<versão>.apk` em [Releases](https://github.com/AdalbertoRodrigues/ShareLite/releases/latest), instale e permita "instalar apps desta fonte" quando o Android pedir.
 Detalhes em [docs/android.md](docs/android.md).
 
 ### Navegador
